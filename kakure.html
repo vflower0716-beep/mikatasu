@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>かくれたところ（試作）</title>
+<title>カクシル</title>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#FAF6EE;--fg:#2B2B2B;--mut:#555;--bl:#3D6FE0;--cr:#FF6B4A;--paper:#FDFCF8}
@@ -49,6 +49,12 @@ h2{font-size:1.2rem;margin:.3em 0}
 input.rng{display:block;width:min(100%,calc((100vh - 260px)*var(--ar)));height:44px;accent-color:var(--cr);margin:8px auto}
 .talk{background:#FFF4C8;border:2px dashed var(--fg);border-radius:16px;padding:16px 18px;margin:14px 0}
 .talk p{margin:.3em 0;font-weight:700;font-size:1.1rem}
+.what{font-size:1.25rem;font-weight:700;margin:6px 0 2px}.what b{font-size:1.8rem;color:var(--bl)}
+input.txt{font:inherit;font-size:1.4rem;font-weight:700;width:100%;max-width:560px;padding:.4em .6em;border:2px solid var(--fg);border-radius:14px;background:#fff;-webkit-user-select:text;user-select:text}
+.wipe canvas.peel{transition:transform .8s cubic-bezier(.5,0,.75,0),opacity .8s ease-in;transform:translate(6%,-12%) rotate(-6deg);opacity:0}
+.revbtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;white-space:nowrap;box-shadow:0 6px 0 rgba(0,0,0,.18)}
+.after{display:none}.after.on{display:block}
+.rnd{display:inline-block;padding:2px 12px;border-radius:14px;background:var(--fg);color:#fff;font-weight:700;font-size:.9rem;margin-left:8px;vertical-align:middle}
 </style></head><body><main id="app"></main>
 <script>
 // ── 試作：写真の一部を隠して、隠れたところを想像して描く（保存はしない。端末の中だけで動く）
@@ -56,9 +62,9 @@ const PAL=["#3D6FE0","#FF6B4A","#2B2B2B","#FFFFFF","#FFD166","#2A9D8F","#8D5FD3"
 const SIZES=[4,9,20];
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],app=$("#app");
 ["gesturestart","gesturechange","gestureend"].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
-const S={img:null,W:0,H:0,piece:null,limit:60000,strokes:[],dt:0,round:1};
+const S={img:null,W:0,H:0,piece:null,limit:60000,strokes:[],dt:0,round:1,what:""};
 let TM=[];const every=(f,ms)=>{const t=setInterval(f,ms);TM.push(t);return t},stopAll=()=>{TM.forEach(clearInterval);TM=[]};
-const steps=k=>`<div class="steps">${["写真を選ぶ","隠す","描く","答え合わせ"].map((s,i)=>`<span class="${i<k?"ok":i==k?"on":""}">${i<k?"✓ ":""}${s}</span>`).join("")}</div>`;
+const steps=k=>`<div class="steps">${["写真を選ぶ","隠す","描く","知る"].map((s,i)=>`<span class="${i<k?"ok":i==k?"on":""}">${i<k?"✓ ":""}${s}</span>`).join("")}</div>`;
 
 // 写真を読み込む（長辺1600pxまで。位置情報は描き直しで消える）
 const imgFrom=src=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(Error("decode"));i.src=src});
@@ -88,8 +94,8 @@ function layer(){const c=document.createElement("canvas");c.width=S.W;c.height=S
 const pos=(e,cv)=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
 
 // ① 写真を選ぶ
-function home(){stopAll();S.img=null;S.piece=null;S.strokes=[];
-app.innerHTML=`${steps(0)}<h1>かくれたところ、なに描く？</h1>
+function home(){stopAll();S.img=null;S.piece=null;S.strokes=[];S.what="";
+app.innerHTML=`${steps(0)}<h1>カクシル<span class="rnd">${S.round}回目</span></h1><p style="font-weight:700;margin:0 0 .4em">隠して、描いて、知る。</p>
 <p>撮った人が、写真の一部を紙で隠します。もう一人は、隠れたところに何があったかを想像して描きます。最後に、撮った人が答えを見せます。</p>
 <div class="card"><b>撮った人へ：こんな写真を選んでね</b>
 <p style="margin:6px 0 2px">「これ」を撮りたくて撮った、という<b>何か</b>が写っている写真。その「何か」を紙で隠します。</p>
@@ -163,28 +169,57 @@ const p=pos(e,dr);if(mode=="eye"){sample(p);return}dr.setPointerCapture(e.pointe
 dr.addEventListener("pointermove",e=>{if(cur&&e.pointerId===curId){cur.p.push(pos(e,dr));paintStrokes(x,S.strokes)}});
 const up=e=>{if(e.pointerId===curId){cur=null;curId=null}};dr.addEventListener("pointerup",up);dr.addEventListener("pointercancel",up);
 $("#fin").onclick=()=>{if(!S.strokes.length&&!confirm("まだ何も描いていません。このまま完成にしますか？"))return;fin()};
-function fin(){if(!run)return;run=false;cur=null;stopAll();S.dt=performance.now()-t0;back()}}
+function fin(){if(!run)return;run=false;cur=null;stopAll();S.dt=performance.now()-t0;askWhat()}}
+
+// 何を描いたか（ひとこと）
+function askWhat(){
+app.innerHTML=`${steps(2)}<h1>何を描いた？</h1><p class="m" style="margin:0 0 8px">描いたものを、ひとことで書いてね（例：魚の入ったバケツ）。答え合わせのときに発表します。</p>
+<input class="txt" id="wt" maxlength="24" placeholder="描いたもの" value="${S.what.replace(/"/g,"&quot;")}">
+<div class="row"><button class="btn p big" id="ok">決定</button><button class="btn" id="sk">書かずに進む</button></div>`;
+const wt=$("#wt");setTimeout(()=>wt.focus(),50);
+const go=()=>{S.what=wt.value.trim();wt.blur();back()};
+$("#ok").onclick=go;wt.onkeydown=e=>{if(e.key==="Enter")go()};$("#sk").onclick=()=>{S.what="";back()}}
 
 // 撮った人に戻す
 function back(){app.innerHTML=`${steps(3)}<div class="baton" style="background:var(--cr)"><div class="s">描けました</div><div class="b">iPadを撮った人に戻してね</div></div>
 <p style="font-weight:700">ふたりで画面を見られるようにして、答え合わせをしよう。</p><button class="btn p big" id="go">答え合わせ</button>`;$("#go").onclick=reveal}
 
+// 交代の案内
+function swap(){stopAll();S.round++;
+app.innerHTML=`<div class="baton" style="background:var(--fg)"><div class="s">${S.round}回目</div><div class="b">交代！</div></div>
+<p style="font-weight:700;font-size:1.2rem">さっき描いた人が、今度は撮る人。<br>自分が撮った写真を1枚選んでね。</p>
+<button class="btn p big" id="go">写真を選ぶ画面へ</button>`;$("#go").onclick=home}
+
 // ④ 答え合わせ
 function reveal(){const L=layer(),A=baseCanvas();A.getContext("2d").drawImage(L,0,0);const O=baseCanvas(false),M=baseCanvas(false);M.getContext("2d").drawImage(L,0,0);
-app.innerHTML=`${steps(4)}<h1>答え合わせ</h1><p class="m" style="margin:0">下のバーを左へずらすと、紙の下の答えが出てきます。</p>
-<div class="wipe" id="wp" style="--ar:${S.W/S.H}"><span class="lb" style="left:10px;background:var(--bl);z-index:2">描いた人の想像</span><span class="lb" style="right:10px;background:var(--cr);z-index:2">答え</span><div class="bar" id="bar"></div></div>
-<input type="range" class="rng" style="--ar:${S.W/S.H}" id="rg" min="0" max="100" value="100" aria-label="想像と答えを見比べる">
+const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+app.innerHTML=`${steps(3)}<h1>知る（答え合わせ）</h1>
+<p class="what">${S.what?`描いた人の想像：<b>${esc(S.what)}</b>`:"描いた人の想像"}</p>
+<p class="m" id="lead" style="margin:0">描いた人が、何を描いたか発表してから「答えを見る」を押そう。</p>
+<div class="wipe" id="wp" style="--ar:${S.W/S.H}"><span class="lb" id="lbA" style="left:10px;background:var(--bl);z-index:2">描いた人の想像</span><span class="lb after" id="lbO" style="right:10px;background:var(--cr);z-index:2">答え</span><div class="bar after" id="bar"></div><button class="btn p big revbtn" id="rv">答えを見る！</button></div>
+<div class="after" id="aft"><p class="m" style="margin:6px 0 0;text-align:center">バーを左右にずらすと、想像と答えを見比べられます。</p>
+<input type="range" class="rng" style="--ar:${S.W/S.H}" id="rg" min="0" max="100" value="0" aria-label="想像と答えを見比べる">
 <div class="row"><label style="font-weight:700"><input type="checkbox" id="ovl" style="width:24px;height:24px;vertical-align:middle"> 答えにも、描いた絵を重ねる</label></div>
 <div class="talk"><p>撮った人：隠れていたのは何？　どうして撮った？</p><p>描いた人：どこを手がかりに想像した？</p></div>
-<div class="row"><button class="btn" id="sv">画像を保存</button><button class="btn p big" id="nx">交代して、もう一回</button><button class="btn" id="hm">おわる</button></div>`;
+<div class="row"><button class="btn" id="sv">画像を保存</button><button class="btn p big" id="nx">交代して、もう一回</button><button class="btn" id="hm">おわる</button></div></div>`;
 const wp=$("#wp");O.id="ans";A.className="top";wp.prepend(O);wp.insertBefore(A,O.nextSibling);M.className="top";M.style.display="none";wp.insertBefore(M,A);
 const set=v=>{A.style.clipPath=`inset(0 ${100-v}% 0 0)`;$("#bar").style.left=v+"%";$("#rg").value=v};set(100);
+let opened=false;
+$("#rv").onclick=()=>{if(opened)return;opened=true;$("#rv").remove();$("#lead").style.visibility="hidden";
+ A.classList.add("peel");
+ setTimeout(()=>{A.style.transition="none";A.classList.remove("peel");set(0);void A.offsetWidth;A.style.transition="";
+  ["#lbO","#bar","#aft"].forEach(q=>$(q).classList.add("on"));},850)};
 $("#rg").oninput=e=>set(+e.target.value);
 let drag=false;const fromX=e=>{const r=wp.getBoundingClientRect();set(Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)))};
-wp.onpointerdown=e=>{drag=true;wp.setPointerCapture(e.pointerId);fromX(e)};wp.onpointermove=e=>{if(drag)fromX(e)};wp.onpointerup=wp.onpointercancel=()=>drag=false;
+wp.onpointerdown=e=>{if(!opened)return;drag=true;wp.setPointerCapture(e.pointerId);fromX(e)};wp.onpointermove=e=>{if(drag)fromX(e)};wp.onpointerup=wp.onpointercancel=()=>drag=false;
 $("#ovl").onchange=e=>{M.style.display=e.target.checked?"block":"none"};
-$("#sv").onclick=()=>{const g=Math.round(S.W*.03),c=document.createElement("canvas");c.width=S.W*2+g*3;c.height=S.H+g*2;const k=c.getContext("2d");k.fillStyle="#FAF6EE";k.fillRect(0,0,c.width,c.height);k.drawImage(A,g,g);k.drawImage(O,S.W+g*2,g);
-c.toBlob(b=>{const u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="kakure_"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"")+".jpg";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)},"image/jpeg",.9)};
-$("#nx").onclick=home;$("#hm").onclick=()=>{app.innerHTML=`<h1>ありがとうございました</h1><button class="btn p" id="r">はじめから</button>`;$("#r").onclick=home}}
+$("#sv").onclick=()=>{const g=Math.round(S.W*.03),fs=Math.round(S.W*.045),top=g+fs*1.6,bot=S.what?fs*2:g*.5,c=document.createElement("canvas");c.width=S.W*2+g*3;c.height=Math.round(top+S.H+bot+g);const k=c.getContext("2d");k.fillStyle="#FAF6EE";k.fillRect(0,0,c.width,c.height);
+k.fillStyle="#2B2B2B";k.font=`700 ${fs}px "Zen Maru Gothic","Hiragino Sans",sans-serif`;k.textBaseline="alphabetic";k.textAlign="center";
+k.fillText("描いた想像",g+S.W/2,g+fs*1.1);k.fillText("もとの写真（答え）",S.W*1.5+g*2,g+fs*1.1);
+k.drawImage(A,g,top);k.drawImage(O,S.W+g*2,top);
+if(S.what){k.textAlign="left";k.fillText("描いたもの："+S.what,g,top+S.H+fs*1.4)}
+k.textAlign="right";k.fillStyle="#999";k.font=`700 ${Math.round(fs*.7)}px "Zen Maru Gothic","Hiragino Sans",sans-serif`;k.fillText("カクシル",c.width-g,S.what?top+S.H+fs*1.4:c.height-g*.3);
+c.toBlob(b=>{const u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="kakushiru_"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"")+".jpg";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)},"image/jpeg",.9)};
+$("#nx").onclick=swap;$("#hm").onclick=()=>{app.innerHTML=`<h1>ありがとうございました</h1><button class="btn p" id="r">はじめから</button>`;$("#r").onclick=()=>{S.round=1;home()}}}
 home();
 </script></body></html>
