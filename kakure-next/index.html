@@ -1,21 +1,24 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>カクシル</title>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#FAF6EE;--fg:#2B2B2B;--mut:#5A564C;--bl:#3D6FE0;--cr:#FF6B4A;--paper:#FDFCF8;--line:#DDD6C6;--shadow:0 2px 10px rgba(60,50,30,.08)}
+:root{--bg:#FAF6EE;--fg:#2B2B2B;--mut:#5A564C;--bl:#3D6FE0;--cr:#FF6B4A;--paper:#FDFCF8;--line:#DDD6C6;--shadow:0 1px 2px rgba(60,50,30,.06),0 4px 16px rgba(60,50,30,.08)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;overscroll-behavior:none}
-main{max-width:1180px;margin:auto;padding:20px clamp(16px,3vw,32px) 56px}
-h1{font-size:clamp(1.7rem,4vw,2.3rem);line-height:1.3;margin:.35em 0 .15em;letter-spacing:.02em}
+body{margin:0;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:var(--bg);color:var(--fg);font:16px/1.7 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;overscroll-behavior:none}
+main{max-width:1180px;margin:auto;padding:20px clamp(16px,3vw,32px) calc(56px + env(safe-area-inset-bottom))}
+h1{font-size:clamp(1.7rem,4vw,2.3rem);line-height:1.3;text-wrap:balance;margin:.35em 0 .15em;letter-spacing:.02em}
 h2{font-size:1.3rem;margin:.3em 0;line-height:1.4}
 .m{color:var(--mut);font-size:.92rem}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:56px;padding:.4em 1.4em;font:inherit;font-weight:700;border:1.5px solid var(--line);border-radius:16px;background:var(--paper);color:var(--fg);cursor:pointer;box-shadow:var(--shadow)}
-.btn:active{transform:translateY(1px)}
-.btn:focus-visible,.chip:focus-visible,.lnk:focus-visible,input:focus-visible{outline:3px solid var(--bl);outline-offset:2px}
+.btn{transition:transform .15s ease,background .15s ease,opacity .15s ease;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:56px;padding:.4em 1.4em;font:inherit;font-weight:700;border:1.5px solid var(--line);border-radius:16px;background:var(--paper);color:var(--fg);cursor:pointer;box-shadow:var(--shadow)}
+.btn:active{transform:scale(.96)}
+.chip:active,.sw:active,.szb:active{transform:scale(.96)}
+.chip,.sw,.szb{transition:transform .15s ease,background .15s ease}
+.btn:focus-visible,.chip:focus-visible,.lnk:focus-visible,input:focus-visible,.sw:focus-visible,.szb:focus-visible{outline:3px solid var(--bl);outline-offset:2px}
 .btn.p{background:var(--bl);border-color:var(--bl);color:#fff}
 .btn.big{min-height:68px;font-size:1.3rem;padding:.4em 2em}
-.btn:disabled{opacity:.35}
+.btn:disabled{opacity:.35;cursor:default}
+.btn:disabled:active{transform:none}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .card{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:18px 20px;margin:14px 0;box-shadow:var(--shadow)}
 .chip{font:inherit;font-weight:700;min-height:48px;padding:.2em 1.1em;border:1.5px solid var(--line);border-radius:24px;background:var(--paper);color:var(--fg);cursor:pointer}
@@ -29,8 +32,8 @@ h2{font-size:1.3rem;margin:.3em 0;line-height:1.4}
 .dw{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
 @media (orientation:landscape) and (min-width:860px){.dw{grid-template-columns:minmax(0,1fr) 280px}}
 .stc{display:flex;justify-content:center}
-.st{position:relative;border:1.5px solid var(--line);border-radius:6px;background:var(--paper);padding:clamp(8px,1.6vw,16px);box-shadow:0 6px 24px rgba(60,50,30,.12);touch-action:none;width:min(100%,calc((100vh - 170px)*var(--ar)))}
-.st canvas{display:block;width:100%;height:auto}
+.st{position:relative;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);padding:clamp(8px,1.6vw,16px);box-shadow:0 6px 24px rgba(60,50,30,.12);touch-action:none;width:min(100%,calc((100vh - 170px)*var(--ar)))}
+.st canvas{display:block;width:100%;height:auto;border-radius:3px}
 .st canvas.top{position:absolute;left:clamp(8px,1.6vw,16px);top:clamp(8px,1.6vw,16px);width:calc(100% - clamp(16px,3.2vw,32px));height:calc(100% - clamp(16px,3.2vw,32px))}
 .ov{position:absolute;inset:0;background:rgba(250,246,238,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
 .ov .cd{font-size:7rem;font-weight:900;line-height:1}
@@ -40,16 +43,16 @@ h2{font-size:1.3rem;margin:.3em 0;line-height:1.4}
 .szb{width:60px;height:60px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid var(--line);border-radius:16px;background:var(--paper);cursor:pointer}
 .szb.on{background:var(--fg)}.szb i{display:block;border-radius:50%;background:var(--fg)}.szb.on i{background:#fff}
 .tool.on{background:var(--bl);border-color:var(--bl);color:#fff}
-#picked{display:inline-block;width:40px;height:40px;border-radius:50%;border:2px solid rgba(43,43,43,.3);vertical-align:middle;cursor:pointer;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0/12px 12px}
+#picked{display:inline-block;width:44px;height:44px;border-radius:50%;border:2px solid rgba(43,43,43,.3);vertical-align:middle;cursor:pointer;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0/12px 12px}
 .baton{background:var(--paper);border:1.5px solid var(--line);border-radius:22px;color:var(--fg);text-align:center;padding:52px 24px 44px;margin:22px 0;box-shadow:var(--shadow)}
 .baton .s{font-size:1.05rem;color:var(--mut);font-weight:700}
 .baton .b{font-size:clamp(2.2rem,6vw,3rem);font-weight:900;line-height:1.3}
 .baton .b::after{content:"";display:block;width:56px;height:5px;border-radius:3px;background:var(--cr);margin:16px auto 0}
 .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:12px 0}
-.cmp figure{margin:0}.cmp canvas,.cmp img{width:100%;height:auto;display:block;border:1.5px solid var(--line);border-radius:6px;background:var(--paper)}
+.cmp figure{margin:0}.cmp canvas,.cmp img{width:100%;height:auto;display:block;border:1.5px solid var(--line);border-radius:10px;background:var(--paper)}
 .cmp figcaption{font-weight:700;color:var(--mut);margin-top:4px}
-.wipe{position:relative;border:1.5px solid var(--line);border-radius:6px;background:var(--paper);padding:clamp(8px,1.6vw,16px);box-shadow:0 6px 24px rgba(60,50,30,.12);touch-action:none;margin:10px auto 0;width:min(100%,calc((100vh - 280px)*var(--ar)))}
-.wipe canvas{display:block;width:100%;height:auto}.wipe canvas.top{position:absolute;left:clamp(8px,1.6vw,16px);top:clamp(8px,1.6vw,16px);width:calc(100% - clamp(16px,3.2vw,32px));height:calc(100% - clamp(16px,3.2vw,32px))}
+.wipe{position:relative;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);padding:clamp(8px,1.6vw,16px);box-shadow:0 6px 24px rgba(60,50,30,.12);touch-action:none;margin:10px auto 0;width:min(100%,calc((100vh - 280px)*var(--ar)))}
+.wipe canvas{display:block;width:100%;height:auto;border-radius:3px}.wipe canvas.top{position:absolute;left:clamp(8px,1.6vw,16px);top:clamp(8px,1.6vw,16px);width:calc(100% - clamp(16px,3.2vw,32px));height:calc(100% - clamp(16px,3.2vw,32px))}
 .wipe .bar{position:absolute;top:0;bottom:0;width:4px;background:#fff;box-shadow:0 0 0 1.5px rgba(43,43,43,.55);transform:translateX(-2px);pointer-events:none}
 .wipe .lb{position:absolute;top:10px;padding:2px 12px;border-radius:14px;font-weight:900;color:#fff;font-size:.95rem}
 input.rng{display:block;width:min(100%,calc((100vh - 260px)*var(--ar)));height:44px;accent-color:var(--cr);margin:8px auto}
@@ -67,18 +70,19 @@ input.txt{font:inherit;font-size:1.4rem;font-weight:700;width:100%;max-width:560
 .qr .tx b{font-size:1.3rem}
 .topic{font-size:1.5rem;font-weight:900;color:var(--bl);margin:2px 0 4px;line-height:1.4}
 .try{display:flex;gap:16px;align-items:center;background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:18px 20px;margin:14px 0;box-shadow:var(--shadow)}
-.try img{flex:none;width:150px;height:150px;object-fit:cover;border-radius:12px;border:1.5px solid var(--line)}
+.try img{flex:none;width:150px;height:150px;object-fit:cover;border-radius:12px;outline:1px solid rgba(43,43,43,.08);outline-offset:-1px}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:10px 0}
 .gal figure{margin:0;background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:8px;text-align:center}
-.gal img{width:100%;border-radius:8px;display:block;-webkit-touch-callout:default}.gal figcaption{font-weight:700;font-size:.9rem;margin-top:4px}
-.rnd{display:inline-block;padding:2px 12px;border-radius:14px;background:transparent;border:1.5px solid var(--line);color:var(--mut);font-weight:700;font-size:.9rem;margin-left:10px;vertical-align:middle}
+.gal img{width:100%;border-radius:6px;outline:1px solid rgba(43,43,43,.08);outline-offset:-1px;display:block;-webkit-touch-callout:default}.gal figcaption{font-weight:700;font-size:.9rem;margin-top:4px}
+.rnd{font-variant-numeric:tabular-nums;display:inline-block;padding:2px 12px;border-radius:14px;background:transparent;border:1.5px solid var(--line);color:var(--mut);font-weight:700;font-size:.9rem;margin-left:10px;vertical-align:middle}
 .tagline{font-weight:700;font-size:1.1rem;margin:0 0 .5em}.tagline::after{content:"";display:block;width:44px;height:4px;border-radius:2px;background:var(--cr);margin-top:8px}
-#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,16px);background:var(--fg);color:#fff;font-weight:700;padding:12px 22px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:9}
+#toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:var(--fg);color:#fff;font-weight:700;padding:12px 22px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:9}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body><main id="app"></main>
 <script>
 // ── 試作：写真の一部を隠して、隠れたところを想像して描く（保存はしない。端末の中だけで動く）
+const PALN=["青","コーラル","墨","白","黄","緑","紫","赤","橙","若草","水色","桃色","茶","灰"];
 const PAL=["#3D6FE0","#FF6B4A","#2B2B2B","#FFFFFF","#FFD166","#2A9D8F","#8D5FD3","#E63946","#F4A340","#6CC04A","#8EC5F0","#F2A0B8","#8B5E3C","#9AA0A6"];
 const SIZES=[4,9,20];
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],app=$("#app");
@@ -114,9 +118,9 @@ const SAMPLE={src:"../sample.jpg",rect:[.38,.72,.70,.97],answer:"靴",story:"（
 const GKEY="kakushiru_samples";
 const loadGal=()=>{try{return JSON.parse(localStorage.getItem(GKEY)||"[]")}catch{return[]}};
 const saveGal=item=>{const g=loadGal();g.push(item);while(g.length>120)g.shift();try{localStorage.setItem(GKEY,JSON.stringify(g))}catch{g.splice(0,20);try{localStorage.setItem(GKEY,JSON.stringify(g))}catch{}}};
-const toast=m=>{let t=document.getElementById("toast");if(!t){t=document.createElement("div");t.id="toast";document.body.append(t)}t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2200)};
+const toast=m=>{let t=document.getElementById("toast");if(!t){t=document.createElement("div");t.id="toast";t.setAttribute("role","status");t.setAttribute("aria-live","polite");document.body.append(t)}t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2200)};
 let TM=[];const every=(f,ms)=>{const t=setInterval(f,ms);TM.push(t);return t},stopAll=()=>{TM.forEach(clearInterval);TM=[]};
-const steps=k=>`<div class="steps">${["隠す","描く","知る"].map((s,i)=>`${i?"<em></em>":""}<span class="${i<k?"ok":i==k?"on":""}"><i></i>${s}</span>`).join("")}</div>`;
+const steps=k=>`<div class="steps" aria-label="進み具合：${["隠す","描く","知る"][k]}">${["隠す","描く","知る"].map((s,i)=>`${i?"<em></em>":""}<span class="${i<k?"ok":i==k?"on":""}"${i==k?' aria-current="step"':""}><i></i>${s}</span>`).join("")}</div>`;
 
 // 写真を読み込む（長辺1600pxまで。位置情報は描き直しで消える）
 const imgFrom=src=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(Error("decode"));i.src=src});
@@ -157,14 +161,14 @@ app.innerHTML=`${steps(0)}<h1>カクシル<span class="rnd">${S.round}回目</sp
 <p style="margin:2px 0">・エピソードがある写真や、相手が知らなそうなものだと、答え合わせがもっと楽しくなるよ</p>
 <p style="margin:2px 0">・その「気になったもの」を、このあと紙で隠します</p>
 <button class="lnk" id="tpc" style="margin-top:4px">お題を変える</button></div>
-<input type="file" id="f" accept="image/*,.heic,.heif" hidden><button class="btn p big" id="b">写真を選ぶ</button><p class="m" id="er"></p>
+<input type="file" id="f" accept="image/*,.heic,.heif" hidden><button class="btn p big" id="b">写真を選ぶ</button><p class="m" id="er" role="alert"></p>
 <p class="m">スマホから送った写真はこのiPadに直接届き、写真と絵はどこにも保存しません。${gn?`<button class="lnk" id="gl" style="font-size:.92rem">ためしに描かれた絵を見る</button>`:""}</p>`;
 $("#b").onclick=()=>$("#f").click();
 $("#tpc").onclick=()=>{newTopic();$("#tp").textContent=S.topic};
 $("#tryimg").onerror=()=>{const t=$("#try");if(t)t.remove()};
 $("#tryb").onclick=startPractice;if($("#gl"))$("#gl").onclick=gallery;
 HOST.onHome=true;startHost();renderQR();
-$("#f").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("#er").textContent="読み込んでいます…";try{await loadFile(f);hide()}catch(x){$("#er").textContent="読み込めませんでした："+x.message}}}
+$("#f").onchange=async e=>{const f=e.target.files[0];if(!f)return;const bt=$("#b");bt.disabled=true;bt.textContent="読み込んでいます…";$("#er").textContent="";try{await loadFile(f);hide()}catch(x){bt.disabled=false;bt.textContent="写真を選ぶ";$("#er").textContent="読み込めませんでした："+x.message+"。別の写真で試してね。"}}}
 
 // ためしに描いてみる（用意した写真・時間制限なし）
 async function startPractice(){stopAll();HOST.onHome=false;
@@ -220,12 +224,12 @@ app.innerHTML=`${steps(1)}<div class="dw" style="--ar:${S.W/S.H}"><div class="st
 <div id="tl"><h2 style="margin-top:0">紙の下には、何があった？</h2><p class="m" style="margin:2px 0 8px">隠れたところを想像して、描いてみよう。上手さは関係ありません。描けたら「完成」。</p>
 <div id="tmw"><p class="m" style="margin:0 0 8px">時間制限はありません。ゆっくり想像してね。</p>
 <button class="btn p big" id="fin" style="width:100%">完成</button></div>
-<div class="row" id="pl">${PAL.map((c,i)=>`<button class="sw${i==0?" on":""}" style="background:${c}" data-c="${c}" aria-label="色"></button>`).join("")}</div>
+<div class="row" id="pl">${PAL.map((c,i)=>`<button class="sw${i==0?" on":""}" style="background:${c}" data-c="${c}" aria-label="${PALN[i]}"></button>`).join("")}</div>
 <div class="row"><button class="btn tool on" id="pen">ペン</button><button class="btn tool" id="era">消しゴム</button></div>
 <div class="row"><button class="btn tool" id="eye">スポイト</button><span id="picked" title="スポイトで取った色"></span><span class="m">写真の色を取る</span></div>
-<div class="row" id="sz">${SIZES.map((s,i)=>`<button class="szb${i==1?" on":""}" data-s="${s}" aria-label="太さ"><i style="width:${s+4}px;height:${s+4}px"></i></button>`).join("")}</div>
-<div class="row"><button class="btn" id="und">↩ ひとつ戻す</button></div>
-<div class="row"><label><input type="checkbox" id="fg" checked style="width:22px;height:22px;vertical-align:middle"> 指でも描く</label></div>
+<div class="row" id="sz">${SIZES.map((s,i)=>`<button class="szb${i==1?" on":""}" data-s="${s}" aria-label="太さ${["細い","ふつう","太い"][i]}"><i style="width:${s+4}px;height:${s+4}px"></i></button>`).join("")}</div>
+<div class="row"><button class="btn" id="und" disabled>↩ ひとつ戻す</button></div>
+<div class="row"><label style="display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer"><input type="checkbox" id="fg" checked style="width:24px;height:24px;accent-color:var(--bl)"> 指でも描く</label></div>
 <p class="m">Apple Pencilを使うと、手のひらが触れても描かれません。</p></div></div>`;
 const bs=$("#bs"),dr=$("#dr"),x=dr.getContext("2d");bs.width=dr.width=S.W;bs.height=dr.height=S.H;bs.getContext("2d").drawImage(baseCanvas(),0,0);
 let run=true,t0=performance.now(),col=PAL[0],sz=SIZES[1],mode="pen",cur=null,curId=null,fg=true,penSeen=false,iv;
@@ -235,11 +239,11 @@ $("#pl").onclick=e=>{const c=e.target.dataset?.c;if(c){pick(c)}};
 $("#pen").onclick=()=>setMode("pen");$("#era").onclick=()=>setMode("era");$("#eye").onclick=()=>setMode("eye");
 $("#picked").onclick=()=>{const c=$("#picked").dataset.c;if(c){col=c;setMode("pen");$$(".sw").forEach(b=>b.classList.remove("on"))}};
 $("#sz").onclick=e=>{const b=e.target.closest(".szb");if(b){sz=+b.dataset.s;$$(".szb").forEach(y=>y.classList.toggle("on",y===b))}};
-$("#und").onclick=()=>{S.strokes.pop();paintStrokes(x,S.strokes)};$("#fg").onchange=e=>fg=e.target.checked;
+const syncUndo=()=>{$("#und").disabled=!S.strokes.length};$("#und").onclick=()=>{S.strokes.pop();paintStrokes(x,S.strokes);syncUndo()};$("#fg").onchange=e=>fg=e.target.checked;
 const sample=p=>{const X=Math.max(0,Math.min(S.W-1,Math.round(p[0]))),Y=Math.max(0,Math.min(S.H-1,Math.round(p[1])));let d=x.getImageData(X,Y,1,1).data;if(d[3]<200)d=bs.getContext("2d").getImageData(X,Y,1,1).data;
 const hex="#"+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,"0")).join("");$("#picked").style.background=hex;$("#picked").dataset.c=hex;col=hex;$$(".sw").forEach(b=>b.classList.remove("on"));setMode("pen")};
 dr.addEventListener("pointerdown",e=>{if(!run||cur)return;if(e.pointerType==="pen")penSeen=true;if(e.pointerType==="touch"&&(!fg||penSeen))return;e.preventDefault();
-const p=pos(e,dr);if(mode=="eye"){sample(p);return}dr.setPointerCapture(e.pointerId);curId=e.pointerId;cur={c:col,w:Math.max(1,Math.round(sz*S.W/600)),e:mode=="era",p:[p]};S.strokes.push(cur);paintStrokes(x,S.strokes)});
+const p=pos(e,dr);if(mode=="eye"){sample(p);return}dr.setPointerCapture(e.pointerId);curId=e.pointerId;cur={c:col,w:Math.max(1,Math.round(sz*S.W/600)),e:mode=="era",p:[p]};S.strokes.push(cur);paintStrokes(x,S.strokes);syncUndo()});
 dr.addEventListener("pointermove",e=>{if(cur&&e.pointerId===curId){cur.p.push(pos(e,dr));paintStrokes(x,S.strokes)}});
 const up=e=>{if(e.pointerId===curId){cur=null;curId=null}};dr.addEventListener("pointerup",up);dr.addEventListener("pointercancel",up);
 $("#fin").onclick=()=>{if(!S.strokes.length&&!confirm("まだ何も描いていません。このまま完成にしますか？"))return;fin()};
@@ -248,9 +252,9 @@ function fin(){if(!run)return;run=false;cur=null;stopAll();S.dt=performance.now(
 // 何を描いたか（ひとこと）
 function askWhat(){
 app.innerHTML=`${steps(1)}<h1>何を描いた？</h1><p class="m" style="margin:0 0 8px">描いたものを、ひとことで書いてね（例：魚の入ったバケツ）。答え合わせのときに発表します。</p>
-<input class="txt" id="wt" maxlength="24" placeholder="描いたもの" value="${S.what.replace(/"/g,"&quot;")}">
+<label for="wt" style="font-weight:700;display:block;margin-bottom:6px">描いたもの</label><input class="txt" id="wt" maxlength="24" placeholder="例：魚の入ったバケツ" autocomplete="off" enterkeyhint="done" aria-describedby="wth" value="${S.what.replace(/"/g,"&quot;")}"><p class="m" id="wth" style="margin:6px 0 0"><span id="wtc" style="font-variant-numeric:tabular-nums"></span>／24文字。空のままでも進めます。</p>
 <div class="row"><button class="btn p big" id="ok">決定</button><button class="btn" id="sk">書かずに進む</button></div>`;
-const wt=$("#wt");setTimeout(()=>wt.focus(),50);
+const wt=$("#wt");const wtc=()=>$("#wtc").textContent=wt.value.length;wt.oninput=wtc;wtc();setTimeout(()=>wt.focus(),50);
 const go=()=>{S.what=wt.value.trim();wt.blur();S.practice?reveal():back()};
 $("#ok").onclick=go;wt.onkeydown=e=>{if(e.key==="Enter")go()};$("#sk").onclick=()=>{S.what="";S.practice?reveal():back()}}
 
@@ -276,7 +280,7 @@ app.innerHTML=`${steps(2)}<h1>${P?"ためしに：答え合わせ":"知る（答
 <div class="row" id="rvrow" style="justify-content:center"><button class="btn p big" id="rv" style="white-space:nowrap">答えを見る！</button></div>
 <div class="after" id="aft"><p class="m" style="margin:6px 0 0;text-align:center">バーを左右にずらすと、想像と答えを見比べられます。</p>
 <input type="range" class="rng" style="--ar:${S.W/S.H}" id="rg" min="0" max="100" value="0" aria-label="想像と答えを見比べる">
-<div class="row"><label style="font-weight:700"><input type="checkbox" id="ovl" style="width:24px;height:24px;vertical-align:middle"> 答えにも、描いた絵を重ねる</label></div>
+<div class="row"><label style="font-weight:700;display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer"><input type="checkbox" id="ovl" style="width:24px;height:24px;accent-color:var(--bl)"> 答えにも、描いた絵を重ねる</label></div>
 ${P?`<div class="talk"><p>答えは「${esc(SAMPLE.answer)}」</p><p style="font-weight:500">${esc(SAMPLE.story)}</p></div>
 ${others.length?`<h2 style="margin:12px 0 0">ほかの人の想像</h2><div class="gal">${others.map(it=>`<figure><img src="${it.d}" alt=""><figcaption>${esc(it.w||"（名前なし）")}</figcaption></figure>`).join("")}</div>`:""}
 <div class="row"><button class="btn p big" id="nx">ふたりで遊ぶ（写真を選ぶ）</button></div>
