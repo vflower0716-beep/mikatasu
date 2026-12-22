@@ -92,7 +92,11 @@ const SEND_ID=new URLSearchParams(location.search).get("send");
 const QR_JS="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js";
 const scripts={};const loadScript=src=>scripts[src]||(scripts[src]=new Promise((r,j)=>{const sc=document.createElement("script");sc.src=src;sc.onload=r;sc.onerror=()=>{delete scripts[src];j(Error("load"))};document.head.append(sc)}));
 const HOST={code:null,since:null,onHome:false,receiving:false,seen:new Set()};
-function startHost(){HOST.code=String(Math.floor(Math.random()*10000)).padStart(4,"0");HOST.since=new Date(Date.now()-60000).toISOString();HOST.receiving=false;renderQR();pollSentPhoto();every(pollSentPhoto,2500)}
+try{HOST.seen=new Set(JSON.parse(localStorage.getItem("kakushiru_seen_sent")||"[]"))}catch{}
+const rememberSeen=id=>{HOST.seen.add(id);try{localStorage.setItem("kakushiru_seen_sent",JSON.stringify([...HOST.seen].slice(-30)))}catch{}};
+function startHost(){try{HOST.code=localStorage.getItem("kakushiru_send_code")}catch{}
+ if(!/^\d{4}$/.test(HOST.code||"")){HOST.code=String(Math.floor(Math.random()*10000)).padStart(4,"0");try{localStorage.setItem("kakushiru_send_code",HOST.code)}catch{}}
+ HOST.since=new Date(Date.now()-15*60000).toISOString();HOST.receiving=false;renderQR();pollSentPhoto();every(pollSentPhoto,2500)}
 function renderQR(){const el=document.getElementById("qrc");if(!el)return;
  if(!HOST.code){el.textContent="QRを準備中…";return}
  const url=location.origin+location.pathname+"?send="+encodeURIComponent(HOST.code);
@@ -119,14 +123,16 @@ async function sbUpload(p,b){const r=await fetch(`${SB_URL}/storage/v1/object/im
 async function sbInsert(row){const r=await fetch(`${SB_URL}/rest/v1/artworks`,{method:"POST",headers:{...sbHeaders(),"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(row),signal:timeoutSignal(30000)});if(!r.ok)throw Error("記録に失敗("+r.status+")")}
 const sbPublic=p=>`${SB_URL}/storage/v1/object/public/images/${p}`;
 async function pollSentPhoto(){if(!HOST.onHome||HOST.receiving||!HOST.code)return;
- try{const q=`artworks?code=eq.${HOST.code}&generation=eq.0&created_at=gte.${encodeURIComponent(HOST.since)}&order=created_at.asc&limit=5&select=artwork_id,artwork_image_path,created_at`;
-  const r=await fetch(`${SB_URL}/rest/v1/${q}`,{headers:sbHeaders()});if(!r.ok)return;const rows=await r.json();
-  const row=rows.find(x=>!HOST.seen.has(x.artwork_id));if(!row)return;
-  HOST.receiving=true;HOST.seen.add(row.artwork_id);
-  const msg=document.getElementById("qrmsg");if(msg)msg.textContent="写真が届きました。読み込んでいます…";
-  const ir=await fetch(sbPublic(row.artwork_image_path));if(!ir.ok)throw Error("image "+ir.status);
-  await loadFile(await ir.blob());HOST.onHome=false;hide();
- }catch(e){HOST.receiving=false;const msg=document.getElementById("qrmsg");if(msg)msg.textContent="写真を受け取れませんでした。スマホでもう一度送ってね。"}}
+ const msg=document.getElementById("qrmsg");
+ try{const q=`artworks?code=eq.${HOST.code}&generation=eq.0&created_at=gte.${encodeURIComponent(HOST.since)}&order=created_at.desc&limit=5&select=artwork_id,artwork_image_path,created_at`;
+  const r=await fetch(`${SB_URL}/rest/v1/${q}`,{headers:sbHeaders(),signal:timeoutSignal(10000)});
+  if(!r.ok)throw Error("確認に失敗("+r.status+")");
+  const rows=await r.json();const row=rows.find(x=>!HOST.seen.has(x.artwork_id));
+  if(!row){if(msg)msg.textContent=`写真が届くのを待っています…（コード ${HOST.code}／${new Date().toLocaleTimeString("ja-JP")}に確認）`;return}
+  HOST.receiving=true;if(msg)msg.textContent="写真が届きました。読み込んでいます…";
+  const ir=await fetch(sbPublic(row.artwork_image_path),{signal:timeoutSignal(30000)});if(!ir.ok)throw Error("画像の取得に失敗("+ir.status+")");
+  await loadFile(await ir.blob());rememberSeen(row.artwork_id);HOST.onHome=false;hide();
+ }catch(e){HOST.receiving=false;if(msg)msg.textContent="写真の確認で止まりました（"+e.message+"）。ネット接続を見て、少し待ってね。"}}
 const WKEY="kakushiru_works";
 const loadWorks=()=>{try{return JSON.parse(localStorage.getItem(WKEY)||"[]")}catch{return[]}};
 const saveWorkThumb=(A,O)=>{try{const mk=c=>{const k=Math.min(1,720/Math.max(c.width,c.height)),t=document.createElement("canvas");t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);t.getContext("2d").drawImage(c,0,0,t.width,t.height);return t.toDataURL("image/jpeg",.75)};const g=loadWorks();g.push({d:mk(A),o:mk(O),w:S.what,t:Date.now()});while(g.length>40)g.shift();localStorage.setItem(WKEY,JSON.stringify(g))}catch{}};
@@ -174,7 +180,7 @@ function home(){stopAll();S.img=null;S.piece=null;S.strokes=[];S.what="";S.pract
 const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));const gn=loadGal().length,wn=loadWorks().length;
 app.innerHTML=`${steps(0)}<h1>カクシル<span class="rnd">${S.round}回目</span></h1><p class="tagline">隠して、描いて、知る。</p>
 <div class="try" id="try"><img src="${SAMPLE.src}" alt="ためしに描く写真" id="tryimg"><div><b style="font-size:1.25rem">まずはためしに：この紙の下には何がある？</b><p class="m" style="margin:4px 0 8px">用意した写真に、時間制限なしで描いてみよう。${gn?`これまでに${gn}人が描きました。`:""}</p><button class="btn p" id="tryb">ためしに描いてみる</button></div></div>
-<div class="qr"><div class="code" id="qrc">QRを準備中…</div><div class="tx"><b>スマホから写真を送る</b><p style="margin:4px 0 0">スマホのカメラでQRコードを読み取って、写真を選んでね。</p><p class="m" id="qrmsg" role="status" style="margin:6px 0 0;font-weight:700">写真が届くのを待っています…</p></div></div>
+<div class="qr"><div class="code" id="qrc">QRを準備中…</div><div class="tx"><b>スマホから写真を送る</b><p style="margin:4px 0 0">スマホのカメラでQRコードを読み取って、写真を選んでね。</p><p class="m" id="qrmsg" role="status" style="margin:6px 0 0;font-weight:700">写真が届くのを待っています…</p><button class="lnk" id="qrcheck" style="margin-top:4px">届いたか今すぐ確認する</button></div></div>
 <p>撮った人が、写真の一部を紙で隠します。もう一人は、隠れたところに何があったかを想像して描きます。最後に、撮った人が答えを見せます。</p>
 <div class="card"><span class="m">今回の写真のお題</span><div class="topic" id="tp">${esc(S.topic)}</div>
 <p style="margin:2px 0">・お題に合う写真がなければ、日常の中でふと気になって撮った写真でもOK</p>
@@ -188,7 +194,7 @@ $("#b").onclick=()=>$("#f").click();
 $("#tpc").onclick=()=>{newTopic();$("#tp").textContent=S.topic};
 $("#tryimg").onerror=()=>{const t=$("#try");if(t)t.remove()};
 $("#tryb").onclick=startPractice;if($("#gl"))$("#gl").onclick=gallery;if($("#wl"))$("#wl").onclick=worksGallery;$("#saveon").onchange=e=>{setSaveEnabled(e.target.checked);toast(e.target.checked?"記録用保存をオンにしました":"記録用保存をオフにしました")};
-HOST.onHome=true;startHost();renderQR();
+HOST.onHome=true;startHost();renderQR();if($("#qrcheck"))$("#qrcheck").onclick=()=>pollSentPhoto();
 $("#f").onchange=async e=>{const f=e.target.files[0];if(!f)return;const bt=$("#b");bt.disabled=true;bt.textContent="読み込んでいます…";$("#er").textContent="";try{await loadFile(f);hide()}catch(x){bt.disabled=false;bt.textContent="写真を選ぶ";$("#er").textContent="読み込めませんでした："+x.message+"。別の写真で試してね。"}}}
 
 // ためしに描いてみる（用意した写真・時間制限なし）
@@ -351,7 +357,7 @@ $("#f").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)ret
   const id=crypto.randomUUID(),p=`${id}/photo.jpg`;
   await sbUpload(p,blob);
   await sbInsert({artwork_id:id,parent_id:null,root_id:id,participant_id:SB_PID,generation:0,original_image_path:p,artwork_image_path:p,device:"mobile",code:SEND_ID,theme:"any",app_version:"kakure-next-send"});
-  st.textContent="送れました！ iPadの画面を見てね。"}
+  st.textContent=`送れました！（コード ${SEND_ID}）iPadの画面を見てね。`}
  catch(x){st.textContent="送れませんでした。ネット接続を確認して、もう一度試してね。"}
  finally{bt.disabled=false}}}
 SEND_ID?senderPage():home();
