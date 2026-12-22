@@ -91,12 +91,12 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],app
 const SEND_ID=new URLSearchParams(location.search).get("send");
 const QR_JS="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js";
 const scripts={};const loadScript=src=>scripts[src]||(scripts[src]=new Promise((r,j)=>{const sc=document.createElement("script");sc.src=src;sc.onload=r;sc.onerror=()=>{delete scripts[src];j(Error("load"))};document.head.append(sc)}));
-const HOST={code:null,since:null,onHome:false,receiving:false,seen:new Set()};
+const HOST={code:null,onHome:false,receiving:false,polling:false,seen:new Set()};
 try{HOST.seen=new Set(JSON.parse(localStorage.getItem("kakushiru_seen_sent")||"[]"))}catch{}
 const rememberSeen=id=>{HOST.seen.add(id);try{localStorage.setItem("kakushiru_seen_sent",JSON.stringify([...HOST.seen].slice(-30)))}catch{}};
 function startHost(){try{HOST.code=localStorage.getItem("kakushiru_send_code")}catch{}
  if(!/^\d{4}$/.test(HOST.code||"")){HOST.code=String(Math.floor(Math.random()*10000)).padStart(4,"0");try{localStorage.setItem("kakushiru_send_code",HOST.code)}catch{}}
- HOST.since=new Date(Date.now()-15*60000).toISOString();HOST.receiving=false;renderQR();pollSentPhoto();every(pollSentPhoto,2500)}
+ HOST.receiving=false;renderQR();pollSentPhoto();every(pollSentPhoto,2500)}
 function renderQR(){const el=document.getElementById("qrc");if(!el)return;
  if(!HOST.code){el.textContent="QRを準備中…";return}
  const url=location.origin+location.pathname+"?send="+encodeURIComponent(HOST.code);
@@ -122,9 +122,9 @@ const canvasBlob=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
 async function sbUpload(p,b){const r=await fetch(`${SB_URL}/storage/v1/object/images/${p}`,{method:"POST",headers:{...sbHeaders(),"Content-Type":b.type},body:b,signal:timeoutSignal(30000)});if(!r.ok)throw Error("画像の保存に失敗("+r.status+")")}
 async function sbInsert(row){const r=await fetch(`${SB_URL}/rest/v1/artworks`,{method:"POST",headers:{...sbHeaders(),"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(row),signal:timeoutSignal(30000)});if(!r.ok)throw Error("記録に失敗("+r.status+")")}
 const sbPublic=p=>`${SB_URL}/storage/v1/object/public/images/${p}`;
-async function pollSentPhoto(){if(!HOST.onHome||HOST.receiving||!HOST.code)return;
+async function pollSentPhoto(){if(!HOST.onHome||HOST.receiving||HOST.polling||!HOST.code)return;HOST.polling=true;
  const msg=document.getElementById("qrmsg");
- try{const q=`artworks?code=eq.${HOST.code}&generation=eq.0&created_at=gte.${encodeURIComponent(HOST.since)}&order=created_at.desc&limit=5&select=artwork_id,artwork_image_path,created_at`;
+ try{const q=`artworks?code=eq.${HOST.code}&generation=eq.0&app_version=eq.kakure-next-send&order=created_at.desc&limit=5&select=artwork_id,artwork_image_path,created_at`;
   const r=await fetch(`${SB_URL}/rest/v1/${q}`,{headers:sbHeaders(),signal:timeoutSignal(10000)});
   if(!r.ok)throw Error("確認に失敗("+r.status+")");
   const rows=await r.json();const row=rows.find(x=>!HOST.seen.has(x.artwork_id));
@@ -132,7 +132,7 @@ async function pollSentPhoto(){if(!HOST.onHome||HOST.receiving||!HOST.code)retur
   HOST.receiving=true;if(msg)msg.textContent="写真が届きました。読み込んでいます…";
   const ir=await fetch(sbPublic(row.artwork_image_path),{signal:timeoutSignal(30000)});if(!ir.ok)throw Error("画像の取得に失敗("+ir.status+")");
   await loadFile(await ir.blob());rememberSeen(row.artwork_id);HOST.onHome=false;hide();
- }catch(e){HOST.receiving=false;if(msg)msg.textContent="写真の確認で止まりました（"+e.message+"）。ネット接続を見て、少し待ってね。"}}
+ }catch(e){HOST.receiving=false;if(msg)msg.textContent="写真の確認で止まりました（"+e.message+"）。ネット接続を見て、少し待ってね。"}finally{HOST.polling=false}}
 const WKEY="kakushiru_works";
 const loadWorks=()=>{try{return JSON.parse(localStorage.getItem(WKEY)||"[]")}catch{return[]}};
 const saveWorkThumb=(A,O)=>{try{const mk=c=>{const k=Math.min(1,720/Math.max(c.width,c.height)),t=document.createElement("canvas");t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);t.getContext("2d").drawImage(c,0,0,t.width,t.height);return t.toDataURL("image/jpeg",.75)};const g=loadWorks();g.push({d:mk(A),o:mk(O),w:S.what,t:Date.now()});while(g.length>40)g.shift();localStorage.setItem(WKEY,JSON.stringify(g))}catch{}};
