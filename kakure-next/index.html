@@ -81,13 +81,13 @@ input.txt{font:inherit;font-size:1.4rem;font-weight:700;width:100%;max-width:560
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body><main id="app"></main>
 <script>
-// ── 試作：写真の一部を隠して、隠れたところを想像して描く（保存はしない。端末の中だけで動く）
+// ── 試作：写真の一部を隠して、隠れたところを想像して描く（kakure-nextでは記録用保存をオンにするとSupabaseへ残す）
 const PALN=["青","コーラル","墨","白","黄","緑","紫","赤","橙","若草","水色","桃色","茶","灰"];
 const PAL=["#3D6FE0","#FF6B4A","#2B2B2B","#FFFFFF","#FFD166","#2A9D8F","#8D5FD3","#E63946","#F4A340","#6CC04A","#8EC5F0","#F2A0B8","#8B5E3C","#9AA0A6"];
 const SIZES=[4,9,20];
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],app=$("#app");
 ["gesturestart","gesturechange","gestureend"].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
-// ── スマホ→iPadの写真送信（PeerJSは接続の仲介だけ。写真は2台の間で直接やりとりし、どこにも保存しない）
+// ── スマホ→iPadの写真送信（PeerJSは接続の仲介だけ。写真は2台の間で直接やりとりする）
 const SEND_ID=new URLSearchParams(location.search).get("send");
 const PEER_JS="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",QR_JS="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js";
 const scripts={};const loadScript=src=>scripts[src]||(scripts[src]=new Promise((r,j)=>{const sc=document.createElement("script");sc.src=src;sc.onload=r;sc.onerror=()=>{delete scripts[src];j(Error("load"))};document.head.append(sc)}));
@@ -108,7 +108,7 @@ function renderQR(){const el=document.getElementById("qrc");if(!el)return;
  if(!HOST.id){el.textContent="QRを準備中…";return}
  const url=location.origin+location.pathname+"?send="+encodeURIComponent(HOST.id);
  loadScript(QR_JS).then(()=>{const q=qrcode(0,"M");q.addData(url);q.make();const e2=document.getElementById("qrc");if(e2){e2.style.border="none";e2.innerHTML=q.createImgTag(8,0)}}).catch(()=>{el.textContent="QRを表示できません"})}
-const S={img:null,W:0,H:0,piece:null,limit:60000,strokes:[],dt:0,round:1,what:"",topic:"",practice:false};
+const S={img:null,W:0,H:0,piece:null,limit:60000,strokes:[],dt:0,round:1,what:"",topic:"",practice:false,savedId:null,saving:false};
 // 写真選びのお題（ランダムで1つ出す）
 const TOPICS=["最近撮った、お気に入りの食べ物","相手に教えたい場所","相手と一緒に行きたい場所","最近あった、ちょっと嬉しいこと","最近、なんとなく気になったもの","相手が知らなそうな、自分の日常"];
 const newTopic=()=>{let t;do{t=TOPICS[Math.floor(Math.random()*TOPICS.length)]}while(t===S.topic&&TOPICS.length>1);S.topic=t};
@@ -118,6 +118,26 @@ const SAMPLE={src:"../sample.jpg",rect:[.38,.72,.70,.97],answer:"靴",story:"（
 const GKEY="kakushiru_samples";
 const loadGal=()=>{try{return JSON.parse(localStorage.getItem(GKEY)||"[]")}catch{return[]}};
 const saveGal=item=>{const g=loadGal();g.push(item);while(g.length>120)g.shift();try{localStorage.setItem(GKEY,JSON.stringify(g))}catch{g.splice(0,20);try{localStorage.setItem(GKEY,JSON.stringify(g))}catch{}}};
+// ── 撮影・記録用保存（kakure-nextのみ）：答え合わせで元写真・描き足し・線画をSupabaseへ残す
+const SB_URL="https://norxbcfnnqzfxklybyqd.supabase.co",SB_KEY="sb_publishable_rU-eJF597hbe4Kg1-9DC8w_XCuSURd0";
+const saveEnabled=()=>{try{return localStorage.getItem("kakushiru_save_enabled")!=="0"}catch{return true}};
+const setSaveEnabled=v=>{try{localStorage.setItem("kakushiru_save_enabled",v?"1":"0")}catch{}};
+let SB_PID;try{SB_PID=localStorage.getItem("kakushiru_pid")||(localStorage.setItem("kakushiru_pid",crypto.randomUUID()),localStorage.getItem("kakushiru_pid"))}catch{SB_PID=crypto.randomUUID()}
+const sbHeaders=()=>({apikey:SB_KEY});
+const canvasBlob=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
+async function sbUpload(p,b){const r=await fetch(`${SB_URL}/storage/v1/object/images/${p}`,{method:"POST",headers:{...sbHeaders(),"Content-Type":b.type},body:b});if(!r.ok)throw Error("画像の保存に失敗("+r.status+")")}
+async function sbInsert(row){const r=await fetch(`${SB_URL}/rest/v1/artworks`,{method:"POST",headers:{...sbHeaders(),"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(row)});if(!r.ok)throw Error("記録に失敗("+r.status+")")}
+const WKEY="kakushiru_works";
+const loadWorks=()=>{try{return JSON.parse(localStorage.getItem(WKEY)||"[]")}catch{return[]}};
+const saveWorkThumb=(A,O)=>{try{const mk=c=>{const k=Math.min(1,720/Math.max(c.width,c.height)),t=document.createElement("canvas");t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);t.getContext("2d").drawImage(c,0,0,t.width,t.height);return t.toDataURL("image/jpeg",.75)};const g=loadWorks();g.push({d:mk(A),o:mk(O),w:S.what,t:Date.now()});while(g.length>40)g.shift();localStorage.setItem(WKEY,JSON.stringify(g))}catch{}};
+async function saveWorkToSupabase(A,O,L){if(S.savedId||S.saving)return S.savedId;S.saving=true;try{const id=crypto.randomUUID(),po=`${id}/photo.jpg`,pa=`${id}/result.jpg`,pl=`${id}/layer.png`;
+await sbUpload(po,await canvasBlob(O,"image/jpeg",.88));
+await sbUpload(pa,await canvasBlob(A,"image/jpeg",.88));
+await sbUpload(pl,await canvasBlob(L,"image/png"));
+const total=Math.max(1,S.strokes.reduce((n,st)=>n+st.p.length,0));let seen=0;
+const strokes=S.strokes.map(st=>({c:st.c,w:st.w,e:!!st.e,p:st.p.map(([x,y])=>[x,y,Math.round((S.dt||0)*(seen++)/total)])}));
+await sbInsert({artwork_id:id,parent_id:null,root_id:id,participant_id:SB_PID,generation:1,original_image_path:po,artwork_image_path:pa,layer_image_path:pl,strokes,drawing_time:Math.round(S.dt||0),title:S.what||null,round:S.round,theme:"any",device:"tablet_or_pc",app_version:"kakure-next-save"});
+S.savedId=id;return id}finally{S.saving=false}}
 const toast=m=>{let t=document.getElementById("toast");if(!t){t=document.createElement("div");t.id="toast";t.setAttribute("role","status");t.setAttribute("aria-live","polite");document.body.append(t)}t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2200)};
 let TM=[];const every=(f,ms)=>{const t=setInterval(f,ms);TM.push(t);return t},stopAll=()=>{TM.forEach(clearInterval);TM=[]};
 const steps=k=>`<div class="steps" aria-label="進み具合：${["隠す","描く","知る"][k]}">${["隠す","描く","知る"].map((s,i)=>`${i?"<em></em>":""}<span class="${i<k?"ok":i==k?"on":""}"${i==k?' aria-current="step"':""}><i></i>${s}</span>`).join("")}</div>`;
@@ -150,8 +170,8 @@ function layer(){const c=document.createElement("canvas");c.width=S.W;c.height=S
 const pos=(e,cv)=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
 
 // ① 写真を選ぶ
-function home(){stopAll();S.img=null;S.piece=null;S.strokes=[];S.what="";S.practice=false;if(!S.topic)newTopic();
-const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));const gn=loadGal().length;
+function home(){stopAll();S.img=null;S.piece=null;S.strokes=[];S.what="";S.practice=false;S.savedId=null;S.saving=false;if(!S.topic)newTopic();
+const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));const gn=loadGal().length,wn=loadWorks().length;
 app.innerHTML=`${steps(0)}<h1>カクシル<span class="rnd">${S.round}回目</span></h1><p class="tagline">隠して、描いて、知る。</p>
 <div class="try" id="try"><img src="${SAMPLE.src}" alt="ためしに描く写真" id="tryimg"><div><b style="font-size:1.25rem">まずはためしに：この紙の下には何がある？</b><p class="m" style="margin:4px 0 8px">用意した写真に、時間制限なしで描いてみよう。${gn?`これまでに${gn}人が描きました。`:""}</p><button class="btn p" id="tryb">ためしに描いてみる</button></div></div>
 <div class="qr"><div class="code" id="qrc">QRを準備中…</div><div class="tx"><b>スマホから写真を送る</b><p style="margin:4px 0 0">スマホのカメラでQRコードを読み取って、写真を選んでね。</p></div></div>
@@ -162,11 +182,12 @@ app.innerHTML=`${steps(0)}<h1>カクシル<span class="rnd">${S.round}回目</sp
 <p style="margin:2px 0">・その「気になったもの」を、このあと紙で隠します</p>
 <button class="lnk" id="tpc" style="margin-top:4px">お題を変える</button></div>
 <input type="file" id="f" accept="image/*,.heic,.heif" hidden><button class="btn p big" id="b">写真を選ぶ</button><p class="m" id="er" role="alert"></p>
-<p class="m">スマホから送った写真はこのiPadに直接届き、写真と絵はどこにも保存しません。${gn?`<button class="lnk" id="gl" style="font-size:.92rem">ためしに描かれた絵を見る</button>`:""}</p>`;
+<div class="card" style="margin-top:12px"><label style="font-weight:700;display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer"><input type="checkbox" id="saveon" style="width:24px;height:24px;accent-color:var(--bl)" ${saveEnabled()?"checked":""}> 撮影・記録用に保存する</label><p class="m" style="margin:4px 0 0">オンのとき、答え合わせのあと元写真と描き足した絵をSupabaseに保存します。明日の撮影ではオンのまま使ってください。${wn?`<button class="lnk" id="wl" style="font-size:.92rem">このiPadに残した絵を見る（${wn}枚）</button>`:""}</p></div>
+<p class="m">スマホから送った写真はこのiPadに直接届きます。${gn?`<button class="lnk" id="gl" style="font-size:.92rem">ためしに描かれた絵を見る</button>`:""}</p>`;
 $("#b").onclick=()=>$("#f").click();
 $("#tpc").onclick=()=>{newTopic();$("#tp").textContent=S.topic};
 $("#tryimg").onerror=()=>{const t=$("#try");if(t)t.remove()};
-$("#tryb").onclick=startPractice;if($("#gl"))$("#gl").onclick=gallery;
+$("#tryb").onclick=startPractice;if($("#gl"))$("#gl").onclick=gallery;if($("#wl"))$("#wl").onclick=worksGallery;$("#saveon").onchange=e=>{setSaveEnabled(e.target.checked);toast(e.target.checked?"記録用保存をオンにしました":"記録用保存をオフにしました")};
 HOST.onHome=true;startHost();renderQR();
 $("#f").onchange=async e=>{const f=e.target.files[0];if(!f)return;const bt=$("#b");bt.disabled=true;bt.textContent="読み込んでいます…";$("#er").textContent="";try{await loadFile(f);hide()}catch(x){bt.disabled=false;bt.textContent="写真を選ぶ";$("#er").textContent="読み込めませんでした："+x.message+"。別の写真で試してね。"}}}
 
@@ -183,6 +204,8 @@ app.innerHTML=`<h1>ためしに描かれた絵（${g.length}枚）</h1><p class=
 <div class="gal">${g.map(it=>`<figure><img src="${it.d}" alt=""><figcaption>${esc(it.w||"（名前なし）")}</figcaption></figure>`).join("")}</div>
 <button class="btn p big" id="bk">もどる</button>`;$("#bk").onclick=home}
 
+// 記録用にこのiPadへ残した絵の一覧（Supabase保存前の控え）
+function worksGallery(){stopAll();HOST.onHome=false;const g=loadWorks().slice().reverse();const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));app.innerHTML=`<h1>このiPadに残した絵（${g.length}枚）</h1><p class="m">左が描き足し、右が元写真です。Supabaseにも保存された分は、あとから取り出せます。</p><div class="gal">${g.map(it=>`<figure><img src="${it.d}" alt=""><img src="${it.o}" alt="" style="margin-top:6px"><figcaption>${esc(it.w||"（名前なし）")}　${new Date(it.t).toLocaleString("ja-JP")}</figcaption></figure>`).join("")}</div><button class="btn p big" id="bk">もどる</button>`;$("#bk").onclick=home}
 // ② 隠す
 function hide(){stopAll();HOST.onHome=false;let tool="rect",shape=null;
 app.innerHTML=`${steps(0)}<div class="dw" style="--ar:${S.W/S.H}"><div class="stc"><div class="st" id="st"><canvas id="cv"></canvas></div></div>
@@ -276,6 +299,7 @@ if(P){const t=document.createElement("canvas"),k=Math.min(1,480/S.W);t.width=Mat
 app.innerHTML=`${steps(2)}<h1>${P?"ためしに：答え合わせ":"知る（答え合わせ）"}</h1>
 <p class="what">${S.what?`描いた人の想像：<b>${esc(S.what)}</b>`:"描いた人の想像"}</p>
 <p class="m" id="lead" style="margin:0">描いた人が、何を描いたか発表してから「答えを見る」を押そう。</p>
+<p class="m" id="savest" role="status" style="margin:6px 0 0;font-weight:700"></p>
 <div class="wipe" id="wp" style="--ar:${S.W/S.H}"><span class="lb" id="lbA" style="left:10px;background:var(--bl);z-index:2">描いた人の想像</span><span class="lb after" id="lbO" style="right:10px;background:var(--cr);z-index:2">答え</span><div class="bar after" id="bar"></div></div>
 <div class="row" id="rvrow" style="justify-content:center"><button class="btn p big" id="rv" style="white-space:nowrap">答えを見る！</button></div>
 <div class="after" id="aft"><p class="m" style="margin:6px 0 0;text-align:center">バーを左右にずらすと、想像と答えを見比べられます。</p>
@@ -288,6 +312,7 @@ ${others.length?`<h2 style="margin:12px 0 0">ほかの人の想像</h2><div clas
 :`<div class="talk"><p>撮った人：隠れていたのは何？　どうして撮った？</p><p>描いた人：どこを手がかりに想像した？</p></div>
 <div class="row"><button class="btn p big" id="nx">交代して、もう一回</button></div>
 <div class="row" style="gap:24px"><button class="lnk" id="sv">画像を保存</button><button class="lnk" id="hm">おわる</button></div></div>`}`;
+if(!P){const st=$("#savest");const runSave=async()=>{if(!saveEnabled()){st.textContent="記録用保存はオフです";return}st.textContent="記録用に保存しています…";try{await saveWorkToSupabase(A,O,L);st.textContent="記録用に保存しました";toast("記録用に保存しました")}catch(e){st.innerHTML="保存できませんでした。ネットを確認して、もう一度押してください。 <button class=\"lnk\" id=\"savetry\">もう一度保存</button>";const b=$("#savetry");if(b)b.onclick=runSave}};saveWorkThumb(A,O);runSave()}
 const wp=$("#wp");O.id="ans";A.className="top";wp.prepend(O);wp.insertBefore(A,O.nextSibling);M.className="top";M.style.display="none";wp.insertBefore(M,A);
 const set=v=>{A.style.clipPath=`inset(0 ${100-v}% 0 0)`;$("#bar").style.left=v+"%";$("#rg").value=v};set(100);
 let opened=false;
@@ -316,7 +341,7 @@ app.innerHTML=`<h1>カクシル</h1><p class="tagline">隠して、描いて、�
 <p style="margin:2px 0">・エピソードがある写真や、相手が知らなそうなものだと、もっと楽しくなるよ</p>
 <p style="margin:2px 0">・その「気になったもの」を、このあと紙で隠します</p></div>
 <input type="file" id="f" accept="image/*,.heic,.heif" hidden><button class="btn p big" id="b" style="width:100%">写真を選んでiPadに送る</button>
-<p id="st" style="font-weight:700;font-size:1.1rem"></p><p class="m">写真はiPadに直接届き、どこにも保存されません。</p>`;
+<p id="st" style="font-weight:700;font-size:1.1rem"></p><p class="m">写真はiPadに直接届きます。答え合わせのあと、撮影・記録用に保存されることがあります。</p>`;
 $("#b").onclick=()=>$("#f").click();
 $("#f").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const st=$("#st"),bt=$("#b");bt.disabled=true;st.textContent="写真を準備しています…";let p=null;
  try{await loadFile(f);const blob=await new Promise(r=>S.img.toBlob(r,"image/jpeg",.9)),buf=await blob.arrayBuffer();
