@@ -31,8 +31,12 @@ h2{font-size:1.3rem;margin:.3em 0;line-height:1.4}
 .steps em{flex:0 1 44px;height:2px;background:#E3DCC9;border-radius:1px}
 .dw{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
 @media (orientation:landscape) and (min-width:860px){.dw{grid-template-columns:minmax(0,1fr) 280px}}
-.stc{display:flex;justify-content:center}
-.st{position:relative;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);padding:clamp(8px,1.6vw,16px);box-shadow:0 6px 24px rgba(60,50,30,.12);touch-action:none;width:min(100%,calc((100vh - 170px)*var(--ar)))}
+.stc{display:flex;justify-content:center;overflow:hidden;border-radius:12px}
+.lead{font-size:clamp(1.25rem,2.4vw,1.55rem);font-weight:900;line-height:1.45;margin:.2em 0 .55em}.lead .hl{color:var(--bl);box-shadow:inset 0 -.42em 0 #DCE7FF}
+.privacy{text-align:center;padding:56px 24px}.privacy .bigmark{font-size:clamp(2rem,6vw,3rem);font-weight:900;line-height:1.35;margin:.2em 0}.privacy p{font-size:1.15rem;font-weight:700}
+.phone-topic{background:var(--paper);border:2px solid var(--bl);border-radius:22px;padding:22px;margin:18px 0;box-shadow:var(--shadow)}.phone-topic .lab{display:inline-block;background:var(--bl);color:#fff;font-weight:900;border-radius:999px;padding:2px 14px}.phone-topic .tx{font-size:clamp(1.8rem,8vw,2.6rem);font-weight:900;line-height:1.35;color:var(--bl);margin:.35em 0}.phone-topic p{font-weight:700;margin:0}
+.ending{background:#FFF8E1;border:1.5px solid #EAD9A8;border-radius:20px;padding:20px;margin:16px 0}.ending h2{font-size:1.55rem;margin:0}.ending .q{font-size:1.15rem;font-weight:900;margin:.35em 0 .7em}.ending .react.on{background:var(--bl);border-color:var(--bl);color:#fff}.ending #reactmsg{font-weight:900;color:var(--bl);min-height:1.7em;margin:.6em 0 0}
+.st{transform-origin:0 0;will-change:transform;position:relative;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);padding:clamp(8px,1.6vw,16px);box-shadow:0 6px 24px rgba(60,50,30,.12);touch-action:none;width:min(100%,calc((100vh - 170px)*var(--ar)))}
 .st canvas{display:block;width:100%;height:auto;border-radius:3px}
 .st canvas.top{position:absolute;left:clamp(8px,1.6vw,16px);top:clamp(8px,1.6vw,16px);width:calc(100% - clamp(16px,3.2vw,32px));height:calc(100% - clamp(16px,3.2vw,32px))}
 .ov{position:absolute;inset:0;background:rgba(250,246,238,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
@@ -88,7 +92,7 @@ const SIZES=[4,9,20];
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],app=$("#app");
 ["gesturestart","gesturechange","gestureend"].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
 // ── スマホ→iPadの写真送信（Supabase経由。PeerJSの直接接続が不安定なため）
-const SEND_ID=new URLSearchParams(location.search).get("send");
+const PARAMS=new URLSearchParams(location.search),SEND_ID=PARAMS.get("send"),SEND_TOPIC=(PARAMS.get("topic")||"").slice(0,80);
 const QR_JS="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js";
 const scripts={};const loadScript=src=>scripts[src]||(scripts[src]=new Promise((r,j)=>{const sc=document.createElement("script");sc.src=src;sc.onload=r;sc.onerror=()=>{delete scripts[src];j(Error("load"))};document.head.append(sc)}));
 const HOST={code:null,onHome:false,receiving:false,polling:false,seen:new Set()};
@@ -99,7 +103,7 @@ function startHost(){try{HOST.code=localStorage.getItem("kakushiru_send_code")}c
  HOST.receiving=false;renderQR();pollSentPhoto();every(pollSentPhoto,2500)}
 function renderQR(){const el=document.getElementById("qrc");if(!el)return;
  if(!HOST.code){el.textContent="QRを準備中…";return}
- const url=location.origin+location.pathname+"?send="+encodeURIComponent(HOST.code);
+ const url=location.origin+location.pathname+"?send="+encodeURIComponent(HOST.code)+(S.topic?"&topic="+encodeURIComponent(S.topic):"");
  loadScript(QR_JS).then(()=>{const q=qrcode(0,"M");q.addData(url);q.make();const e2=document.getElementById("qrc");if(e2){e2.style.border="none";e2.innerHTML=q.createImgTag(8,0)}}).catch(()=>{el.innerHTML="QRを表示できません<br><span style='font-size:.8rem'>ネット接続を確認してね</span>"})}
 const S={img:null,W:0,H:0,piece:null,limit:60000,strokes:[],dt:0,round:1,what:"",topic:"",practice:false,savedId:null,saving:false};
 // 写真選びのお題（ランダムで1つ出す）
@@ -131,7 +135,7 @@ async function pollSentPhoto(){if(!HOST.onHome||HOST.receiving||HOST.polling||!H
   if(!row){if(msg)msg.textContent=`写真が届くのを待っています…（コード ${HOST.code}／${new Date().toLocaleTimeString("ja-JP")}に確認）`;return}
   HOST.receiving=true;if(msg)msg.textContent="写真が届きました。読み込んでいます…";
   const ir=await fetch(sbPublic(row.artwork_image_path),{signal:timeoutSignal(30000)});if(!ir.ok)throw Error("画像の取得に失敗("+ir.status+")");
-  await loadFile(await ir.blob());rememberSeen(row.artwork_id);HOST.onHome=false;hide();
+  await loadFile(await ir.blob());rememberSeen(row.artwork_id);HOST.onHome=false;photoReady();
  }catch(e){HOST.receiving=false;if(msg)msg.textContent="写真の確認で止まりました（"+e.message+"）。ネット接続を見て、少し待ってね。"}finally{HOST.polling=false}}
 const WKEY="kakushiru_works";
 const loadWorks=()=>{try{return JSON.parse(localStorage.getItem(WKEY)||"[]")}catch{return[]}};
@@ -179,23 +183,20 @@ const pos=(e,cv)=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*
 function home(){stopAll();S.img=null;S.piece=null;S.strokes=[];S.what="";S.practice=false;S.savedId=null;S.saving=false;if(!S.topic)newTopic();
 const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));const gn=loadGal().length,wn=loadWorks().length;
 app.innerHTML=`${steps(0)}<h1>カクシル<span class="rnd">${S.round}回目</span></h1><p class="tagline">隠して、描いて、知る。</p>
-<div class="try" id="try"><img src="${SAMPLE.src}" alt="ためしに描く写真" id="tryimg"><div><b style="font-size:1.25rem">まずはためしに：この紙の下には何がある？</b><p class="m" style="margin:4px 0 8px">用意した写真に、時間制限なしで描いてみよう。${gn?`これまでに${gn}人が描きました。`:""}</p><button class="btn p" id="tryb">ためしに描いてみる</button></div></div>
-<div class="qr"><div class="code" id="qrc">QRを準備中…</div><div class="tx"><b>スマホから写真を送る</b><p style="margin:4px 0 0">スマホのカメラでQRコードを読み取って、写真を選んでね。</p><p class="m" id="qrmsg" role="status" style="margin:6px 0 0;font-weight:700">写真が届くのを待っています…</p><button class="lnk" id="qrcheck" style="margin-top:4px">届いたか今すぐ確認する</button></div></div>
-<p>撮った人が、写真の一部を紙で隠します。もう一人は、隠れたところに何があったかを想像して描きます。最後に、撮った人が答えを見せます。</p>
-<div class="card"><span class="m">今回の写真のお題</span><div class="topic" id="tp">${esc(S.topic)}</div>
-<p style="margin:2px 0">・お題に合う写真がなければ、日常の中でふと気になって撮った写真でもOK</p>
-<p style="margin:2px 0">・エピソードがある写真や、相手が知らなそうなものだと、答え合わせがもっと楽しくなるよ</p>
-<p style="margin:2px 0">・その「気になったもの」を、このあと紙で隠します</p>
+<div class="try" id="try"><img src="${SAMPLE.src}" alt="ためしに描く写真" id="tryimg"><div><b style="font-size:1.25rem">まずはためしに：この紙の下には何がある？</b><p class="m" style="margin:4px 0 8px">時間制限なし。${gn?`これまでに${gn}人が描きました。`:""}</p><button class="btn p" id="tryb">ためしに描いてみる</button></div></div>
+<div class="qr"><div class="code" id="qrc">QRを準備中…</div><div class="tx"><b>スマホから写真を送る</b><p style="margin:4px 0 0">スマホで読み取ると、お題と写真選びが出ます。</p><p class="m" id="qrmsg" role="status" style="margin:6px 0 0;font-weight:700">写真が届くのを待っています…</p><button class="lnk" id="qrcheck" style="margin-top:4px">届いたか今すぐ確認する</button></div></div>
+<div class="card"><span class="m">写真に迷ったら（お題は任意）</span><div class="topic" id="tp">${esc(S.topic)}</div>
+<p style="margin:2px 0;font-weight:700">合う写真がなくてもOK。気になった写真で大丈夫です。</p>
 <button class="lnk" id="tpc" style="margin-top:4px">お題を変える</button></div>
 <input type="file" id="f" accept="image/*,.heic,.heif" hidden><button class="btn p big" id="b">写真を選ぶ</button><p class="m" id="er" role="alert"></p>
-<div class="card" style="margin-top:12px"><label style="font-weight:700;display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer"><input type="checkbox" id="saveon" style="width:24px;height:24px;accent-color:var(--bl)" ${saveEnabled()?"checked":""}> 撮影・記録用に保存する</label><p class="m" style="margin:4px 0 0">オンのとき、答え合わせのあと元写真と描き足した絵をSupabaseに保存します。明日の撮影ではオンのまま使ってください。${wn?`<button class="lnk" id="wl" style="font-size:.92rem">このiPadに残した絵を見る（${wn}枚）</button>`:""}</p></div>
-<p class="m">スマホから送った写真は、記録用保存を通してこのiPadに届きます。${gn?`<button class="lnk" id="gl" style="font-size:.92rem">ためしに描かれた絵を見る</button>`:""}</p>`;
+<div class="card" style="margin-top:12px"><label style="font-weight:700;display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer"><input type="checkbox" id="saveon" style="width:24px;height:24px;accent-color:var(--bl)" ${saveEnabled()?"checked":""}> 撮影・記録用に保存する</label><p class="m" style="margin:4px 0 0">答え合わせのあと、元写真と絵を保存します。${wn?`<button class="lnk" id="wl" style="font-size:.92rem">このiPadに残した絵を見る（${wn}枚）</button>`:""}</p></div>
+<p class="m">${gn?`<button class="lnk" id="gl" style="font-size:.92rem">ためしに描かれた絵を見る</button>`:""}</p>`;
 $("#b").onclick=()=>$("#f").click();
-$("#tpc").onclick=()=>{newTopic();$("#tp").textContent=S.topic};
+$("#tpc").onclick=()=>{newTopic();$("#tp").textContent=S.topic;renderQR()};
 $("#tryimg").onerror=()=>{const t=$("#try");if(t)t.remove()};
 $("#tryb").onclick=startPractice;if($("#gl"))$("#gl").onclick=gallery;if($("#wl"))$("#wl").onclick=worksGallery;$("#saveon").onchange=e=>{setSaveEnabled(e.target.checked);toast(e.target.checked?"記録用保存をオンにしました":"記録用保存をオフにしました")};
 HOST.onHome=true;startHost();renderQR();if($("#qrcheck"))$("#qrcheck").onclick=()=>pollSentPhoto();
-$("#f").onchange=async e=>{const f=e.target.files[0];if(!f)return;const bt=$("#b");bt.disabled=true;bt.textContent="読み込んでいます…";$("#er").textContent="";try{await loadFile(f);hide()}catch(x){bt.disabled=false;bt.textContent="写真を選ぶ";$("#er").textContent="読み込めませんでした："+x.message+"。別の写真で試してね。"}}}
+$("#f").onchange=async e=>{const f=e.target.files[0];if(!f)return;const bt=$("#b");bt.disabled=true;bt.textContent="読み込んでいます…";$("#er").textContent="";try{await loadFile(f);photoReady()}catch(x){bt.disabled=false;bt.textContent="写真を選ぶ";$("#er").textContent="読み込めませんでした："+x.message+"。別の写真で試してね。"}}}
 
 // ためしに描いてみる（用意した写真・時間制限なし）
 async function startPractice(){stopAll();HOST.onHome=false;
@@ -212,21 +213,26 @@ app.innerHTML=`<h1>ためしに描かれた絵（${g.length}枚）</h1><p class=
 
 // 記録用にこのiPadへ残した絵の一覧（Supabase保存前の控え）
 function worksGallery(){stopAll();HOST.onHome=false;const g=loadWorks().slice().reverse();const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));app.innerHTML=`<h1>このiPadに残した絵（${g.length}枚）</h1><p class="m">左が描き足し、右が元写真です。Supabaseにも保存された分は、あとから取り出せます。</p><div class="gal">${g.map(it=>`<figure><img src="${it.d}" alt=""><img src="${it.o}" alt="" style="margin-top:6px"><figcaption>${esc(it.w||"（名前なし）")}　${new Date(it.t).toLocaleString("ja-JP")}</figcaption></figure>`).join("")}</div><button class="btn p big" id="bk">もどる</button>`;$("#bk").onclick=home}
+// 写真が届いた直後は、相手に見えないよう写真を出さない
+function photoReady(){stopAll();HOST.onHome=false;
+app.innerHTML=`${steps(0)}<div class="baton privacy"><div class="s">写真が届きました</div><div class="bigmark">撮った人だけ、<br>画面を見てね</div><p>相手には、まだ写真を見せないでください。</p><button class="btn p big" id="go">撮った人が、隠す</button></div>`;
+$("#go").onclick=hide}
+
 // ② 隠す
 function hide(){stopAll();HOST.onHome=false;let tool="rect",shape=null;
 app.innerHTML=`${steps(0)}<div class="dw" style="--ar:${S.W/S.H}"><div class="stc"><div class="st" id="st"><canvas id="cv"></canvas></div></div>
-<div><h2>隠したいものを、紙でかくす</h2><p class="m" id="hint"></p>
-<div class="row"><button class="btn tool on" id="tr">四角でちぎる</button><button class="btn tool" id="tl">なぞってちぎる</button></div>
-<div class="row"><button class="btn" id="rt">ちぎり直す</button></div>
-<p class="m">写真の4分の1くらいまでがおすすめ。周りが見えている方が、想像しやすくなります。</p>
+<div><p class="lead">隠したいところを<br><span class="hl">指で囲んでね</span></p><p class="m" id="hint" role="status"></p>
+<div class="row"><button class="btn tool on" id="tr">四角く囲む</button><button class="btn tool" id="tl">形をなぞる</button></div>
+<div class="row"><button class="btn" id="rt" ${S.piece?"":"disabled"}>ちぎり直す（紙を消す）</button></div>
+<p class="m">目安は写真の4分の1くらいまで。</p>
 <div class="row"><button class="btn p big" id="ok" ${S.piece?"":"disabled"} style="width:100%">これで隠す</button></div>
 <div class="row"><button class="btn" id="bk">写真を選び直す</button></div></div></div>`;
 const cv=$("#cv"),g=cv.getContext("2d");cv.width=S.W;cv.height=S.H;let a=null,b=null,path=null;
-const hint=()=>$("#hint").textContent=tool=="rect"?"隠したいところを、指でななめになぞって四角く囲む。":"隠したいもののまわりを、指でぐるっとなぞって囲む。";
+const hint=()=>$("#hint").textContent=S.piece?"紙で隠れました。直したい時は「ちぎり直す」を押してね。":tool=="rect"?"隠したいところの、左上から右下へなぞってね。":"隠したいもののまわりを、ぐるっと囲んでね。";
 const setTool=t=>{tool=t;$("#tr").classList.toggle("on",t=="rect");$("#tl").classList.toggle("on",t=="lasso");hint()};hint();
-const draw=()=>{g.clearRect(0,0,S.W,S.H);g.drawImage(S.img,0,0);g.save();g.setLineDash([S.W/60,S.W/90]);g.lineWidth=S.W/250;g.strokeStyle="#FF6B4A";
- if(a&&b){g.strokeRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))}
- else if(path){g.beginPath();path.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
+const draw=()=>{g.clearRect(0,0,S.W,S.H);g.drawImage(S.img,0,0);g.save();g.setLineDash([S.W/60,S.W/90]);g.lineWidth=Math.max(3,S.W/180);g.strokeStyle="#FF6B4A";g.fillStyle="rgba(255,107,74,.22)";
+ if(a&&b){const x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]),w=Math.abs(b[0]-a[0]),h=Math.abs(b[1]-a[1]);g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h)}
+ else if(path){g.beginPath();path.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();g.stroke()}
  g.restore();if(!(a&&b)&&!path)drawPiece(g,S.piece)};draw();
 cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);const p=pos(e,cv);if(tool=="rect"){a=p;b=p}else path=[p];draw()};
 cv.onpointermove=e=>{const p=pos(e,cv);if(a){b=p;draw()}else if(path){path.push(p);draw()}};
@@ -234,15 +240,15 @@ cv.onpointerup=cv.onpointercancel=()=>{
  if(a){const w=Math.abs(b[0]-a[0]),h=Math.abs(b[1]-a[1]);if(w>S.W*.04&&h>S.H*.04)shape=rectPoly(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1]));a=b=null}
  else if(path){const sp=simplify(path,Math.min(S.W,S.H)*.02);let ar=0;for(let i=0;i<sp.length;i++){const[x1,y1]=sp[i],[x2,y2]=sp[(i+1)%sp.length];ar+=x1*y2-x2*y1}
   if(sp.length>=4&&Math.abs(ar)/2>S.W*S.H*.003)shape=sp;path=null}
- if(shape){S.piece=tornPoly(shape);$("#ok").disabled=false}draw()};
+ if(shape){S.piece=tornPoly(shape);$("#ok").disabled=false;$("#rt").disabled=false;hint()}draw()};
 $("#tr").onclick=()=>setTool("rect");$("#tl").onclick=()=>setTool("lasso");
-$("#rt").onclick=()=>{if(shape){S.piece=tornPoly(shape);draw()}};
+$("#rt").onclick=()=>{shape=null;S.piece=null;$("#ok").disabled=true;$("#rt").disabled=true;hint();draw()};
 $("#ok").onclick=handoff;$("#bk").onclick=home}
 
 // バトンタッチ
 function handoff(){stopAll();
 app.innerHTML=`${steps(1)}<div class="baton"><div class="s">ここからは</div><div class="b">描く人の番</div></div>
-<p style="font-weight:700;font-size:1.15rem">iPadを描く人に渡してね。撮った人は、画面を見ないでね。</p>
+<p class="lead" style="text-align:center">iPadを描く人に渡してね</p>
 <button class="btn p big" id="go">受け取った</button>`;
 $("#go").onclick=drawScreen}
 
@@ -250,18 +256,18 @@ $("#go").onclick=drawScreen}
 function drawScreen(){stopAll();S.strokes=[];const P=S.practice;
 app.innerHTML=`${steps(1)}<div class="dw" style="--ar:${S.W/S.H}"><div class="stc"><div class="st" id="st"><canvas id="bs"></canvas><canvas id="dr" class="top"></canvas>
 </div></div>
-<div id="tl"><h2 style="margin-top:0">紙の下には、何があった？</h2><p class="m" style="margin:2px 0 8px">隠れたところを想像して、描いてみよう。上手さは関係ありません。描けたら「完成」。</p>
-<div id="tmw"><p class="m" style="margin:0 0 8px">時間制限はありません。ゆっくり想像してね。</p>
+<div id="tl"><p class="lead" style="margin-top:0">紙の下には、<br><span class="hl">何があった？</span></p><p class="m" style="margin:2px 0 8px">想像して描いてね。時間制限なし。</p>
+<div id="tmw">
 <button class="btn p big" id="fin" style="width:100%">完成</button></div>
 <div class="row" id="pl">${PAL.map((c,i)=>`<button class="sw${i==0?" on":""}" style="background:${c}" data-c="${c}" aria-label="${PALN[i]}"></button>`).join("")}</div>
 <div class="row"><button class="btn tool on" id="pen">ペン</button><button class="btn tool" id="era">消しゴム</button></div>
 <div class="row"><button class="btn tool" id="eye">スポイト</button><span id="picked" title="スポイトで取った色"></span><span class="m">写真の色を取る</span></div>
 <div class="row" id="sz">${SIZES.map((s,i)=>`<button class="szb${i==1?" on":""}" data-s="${s}" aria-label="太さ${["細い","ふつう","太い"][i]}"><i style="width:${s+4}px;height:${s+4}px"></i></button>`).join("")}</div>
-<div class="row"><button class="btn" id="und" disabled>↩ ひとつ戻す</button></div>
+<div class="row"><button class="btn" id="und" disabled>↩ ひとつ戻す</button><button class="btn" id="zoomreset" disabled>大きさを戻す</button></div><p class="m" style="margin:2px 0">二本指で拡大・移動できます。</p>
 <div class="row"><label style="display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer"><input type="checkbox" id="fg" checked style="width:24px;height:24px;accent-color:var(--bl)"> 指でも描く</label></div>
-<p class="m">Apple Pencilを使うと、手のひらが触れても描かれません。</p></div></div>`;
+</div></div>`;
 const bs=$("#bs"),dr=$("#dr"),x=dr.getContext("2d");bs.width=dr.width=S.W;bs.height=dr.height=S.H;bs.getContext("2d").drawImage(baseCanvas(),0,0);
-let run=true,t0=performance.now(),col=PAL[0],sz=SIZES[1],mode="pen",cur=null,curId=null,fg=true,penSeen=false,iv;
+let run=true,t0=performance.now(),col=PAL[0],sz=SIZES[1],mode="pen",cur=null,curId=null,curType=null,fg=true,penSeen=false,iv;
 const setMode=m=>{mode=m;["pen","era","eye"].forEach(k=>$("#"+k).classList.toggle("on",k==m))};
 const pick=c=>{col=c;setMode("pen");$$(".sw").forEach(b=>b.classList.toggle("on",b.dataset.c==c))};
 $("#pl").onclick=e=>{const c=e.target.dataset?.c;if(c){pick(c)}};
@@ -271,16 +277,25 @@ $("#sz").onclick=e=>{const b=e.target.closest(".szb");if(b){sz=+b.dataset.s;$$("
 const syncUndo=()=>{$("#und").disabled=!S.strokes.length};$("#und").onclick=()=>{S.strokes.pop();paintStrokes(x,S.strokes);syncUndo()};$("#fg").onchange=e=>fg=e.target.checked;
 const sample=p=>{const X=Math.max(0,Math.min(S.W-1,Math.round(p[0]))),Y=Math.max(0,Math.min(S.H-1,Math.round(p[1])));let d=x.getImageData(X,Y,1,1).data;if(d[3]<200)d=bs.getContext("2d").getImageData(X,Y,1,1).data;
 const hex="#"+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,"0")).join("");$("#picked").style.background=hex;$("#picked").dataset.c=hex;col=hex;$$(".sw").forEach(b=>b.classList.remove("on"));setMode("pen")};
-dr.addEventListener("pointerdown",e=>{if(!run||cur)return;if(e.pointerType==="pen")penSeen=true;if(e.pointerType==="touch"&&(!fg||penSeen))return;e.preventDefault();
-const p=pos(e,dr);if(mode=="eye"){sample(p);return}dr.setPointerCapture(e.pointerId);curId=e.pointerId;cur={c:col,w:Math.max(1,Math.round(sz*S.W/600)),e:mode=="era",p:[p]};S.strokes.push(cur);paintStrokes(x,S.strokes);syncUndo()});
-dr.addEventListener("pointermove",e=>{if(cur&&e.pointerId===curId){cur.p.push(pos(e,dr));paintStrokes(x,S.strokes)}});
-const up=e=>{if(e.pointerId===curId){cur=null;curId=null}};dr.addEventListener("pointerup",up);dr.addEventListener("pointercancel",up);
+const stage=$("#st"),pointers=new Map();let view={k:1,x:0,y:0},pinch=null,suppressDraw=false;
+const applyView=()=>{const w=stage.offsetWidth,h=stage.offsetHeight;view.k=Math.max(1,Math.min(3,view.k));if(view.k===1){view.x=0;view.y=0}else{view.x=Math.max(-(w*view.k-w)-40,Math.min(40,view.x));view.y=Math.max(-(h*view.k-h)-40,Math.min(40,view.y))}stage.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.k})`;$("#zoomreset").disabled=view.k===1&&view.x===0&&view.y===0};
+$("#zoomreset").onclick=()=>{view={k:1,x:0,y:0};applyView()};
+dr.addEventListener("pointerdown",e=>{if(!run)return;if(e.pointerType==="pen")penSeen=true;e.preventDefault();dr.setPointerCapture(e.pointerId);
+ if(e.pointerType==="touch"){pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){if(cur&&curType==="touch"){const i=S.strokes.indexOf(cur);if(i>=0)S.strokes.splice(i,1);cur=null;curId=null;curType=null;paintStrokes(x,S.strokes);syncUndo()}const q=[...pointers.values()];pinch={d:Math.hypot(q[0].x-q[1].x,q[0].y-q[1].y),mx:(q[0].x+q[1].x)/2,my:(q[0].y+q[1].y)/2};suppressDraw=true;return}
+  if(suppressDraw||cur||!fg||penSeen)return}
+ if(cur)return;const p=pos(e,dr);if(mode=="eye"){sample(p);return}curId=e.pointerId;curType=e.pointerType;cur={c:col,w:Math.max(1,Math.round(sz*S.W/600)),e:mode=="era",p:[p]};S.strokes.push(cur);paintStrokes(x,S.strokes);syncUndo()});
+dr.addEventListener("pointermove",e=>{if(e.pointerType==="touch"&&pointers.has(e.pointerId)){pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&pointers.size>=2){const q=[...pointers.values()],d=Math.hypot(q[0].x-q[1].x,q[0].y-q[1].y),mx=(q[0].x+q[1].x)/2,my=(q[0].y+q[1].y)/2,r=stage.getBoundingClientRect(),fx=(pinch.mx-r.left)/r.width,fy=(pinch.my-r.top)/r.height,k2=Math.max(1,Math.min(3,view.k*d/Math.max(1,pinch.d))),ratio=k2/view.k;
+   view.x=(mx-fx*r.width*ratio)-(r.left-view.x);view.y=(my-fy*r.height*ratio)-(r.top-view.y);view.k=k2;pinch={d,mx,my};applyView();return}}
+ if(cur&&e.pointerId===curId){cur.p.push(pos(e,dr));paintStrokes(x,S.strokes)}});
+const up=e=>{if(e.pointerType==="touch"){pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;if(pointers.size===0)suppressDraw=false}if(e.pointerId===curId){cur=null;curId=null;curType=null}};dr.addEventListener("pointerup",up);dr.addEventListener("pointercancel",up);
 $("#fin").onclick=()=>{if(!S.strokes.length&&!confirm("まだ何も描いていません。このまま完成にしますか？"))return;fin()};
 function fin(){if(!run)return;run=false;cur=null;stopAll();S.dt=performance.now()-t0;askWhat()}}
 
 // 何を描いたか（ひとこと）
 function askWhat(){
-app.innerHTML=`${steps(1)}<h1>何を描いた？</h1><p class="m" style="margin:0 0 8px">描いたものを、ひとことで書いてね（例：魚の入ったバケツ）。答え合わせのときに発表します。</p>
+app.innerHTML=`${steps(1)}<h1>何を描いた？</h1><p class="lead">ひとことで書いてね</p>
 <label for="wt" style="font-weight:700;display:block;margin-bottom:6px">描いたもの</label><input class="txt" id="wt" maxlength="24" placeholder="例：魚の入ったバケツ" autocomplete="off" enterkeyhint="done" aria-describedby="wth" value="${S.what.replace(/"/g,"&quot;")}"><p class="m" id="wth" style="margin:6px 0 0"><span id="wtc" style="font-variant-numeric:tabular-nums"></span>／24文字。空のままでも進めます。</p>
 <div class="row"><button class="btn p big" id="ok">決定</button><button class="btn" id="sk">書かずに進む</button></div>`;
 const wt=$("#wt");const wtc=()=>$("#wtc").textContent=wt.value.length;wt.oninput=wtc;wtc();setTimeout(()=>wt.focus(),50);
@@ -289,12 +304,12 @@ $("#ok").onclick=go;wt.onkeydown=e=>{if(e.key==="Enter")go()};$("#sk").onclick=(
 
 // 撮った人に戻す
 function back(){app.innerHTML=`${steps(2)}<div class="baton"><div class="b">描けました</div></div>
-<p style="font-weight:700;font-size:1.15rem;margin-bottom:2px">ふたりで画面を見ながら、答え合わせをしよう</p><p class="m" style="margin-top:0">iPadを手渡ししても、ふたりで覗き込んでも、どちらでもOK。</p><button class="btn p big" id="go">答え合わせ</button>`;$("#go").onclick=reveal}
+<p class="lead" style="text-align:center">ふたりで画面を見てね</p><button class="btn p big" id="go">答え合わせ</button>`;$("#go").onclick=reveal}
 
 // 交代の案内
 function swap(){stopAll();S.round++;newTopic();
 app.innerHTML=`<div class="baton"><div class="s">${S.round}回目</div><div class="b">交代！</div></div>
-<p style="font-weight:700;font-size:1.2rem">さっき描いた人が、今度は撮る人。<br>自分が撮った写真を1枚選んでね。</p>
+<p class="lead" style="text-align:center">今度は、さっき描いた人が撮る人</p>
 <button class="btn p big" id="go">写真を選ぶ画面へ</button>`;$("#go").onclick=home}
 
 // ④ 答え合わせ
@@ -304,20 +319,21 @@ const P=S.practice,others=P?loadGal().slice(-6).reverse():[];
 if(P){const t=document.createElement("canvas"),k=Math.min(1,480/S.W);t.width=Math.round(S.W*k);t.height=Math.round(S.H*k);t.getContext("2d").drawImage(A,0,0,t.width,t.height);saveGal({d:t.toDataURL("image/jpeg",.7),w:S.what,t:Date.now()})}
 app.innerHTML=`${steps(2)}<h1>${P?"ためしに：答え合わせ":"知る（答え合わせ）"}</h1>
 <p class="what">${S.what?`描いた人の想像：<b>${esc(S.what)}</b>`:"描いた人の想像"}</p>
-<p class="m" id="lead" style="margin:0">描いた人が、何を描いたか発表してから「答えを見る」を押そう。</p>
+<p class="lead" id="lead" style="margin:0">描いた人は、まず発表してね</p>
 <p class="m" id="savest" role="status" style="margin:6px 0 0;font-weight:700"></p>
 <div class="wipe" id="wp" style="--ar:${S.W/S.H}"><span class="lb" id="lbA" style="left:10px;background:var(--bl);z-index:2">描いた人の想像</span><span class="lb after" id="lbO" style="right:10px;background:var(--cr);z-index:2">答え</span><div class="bar after" id="bar"></div></div>
 <div class="row" id="rvrow" style="justify-content:center"><button class="btn p big" id="rv" style="white-space:nowrap">答えを見る！</button></div>
 <div class="after" id="aft"><p class="m" style="margin:6px 0 0;text-align:center">バーを左右にずらすと、想像と答えを見比べられます。</p>
 <input type="range" class="rng" style="--ar:${S.W/S.H}" id="rg" min="0" max="100" value="0" aria-label="想像と答えを見比べる">
 <div class="row"><label style="font-weight:700;display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer"><input type="checkbox" id="ovl" style="width:24px;height:24px;accent-color:var(--bl)"> 答えにも、描いた絵を重ねる</label></div>
-${P?`<div class="talk"><p>答えは「${esc(SAMPLE.answer)}」</p><p style="font-weight:500">${esc(SAMPLE.story)}</p></div>
+${P?`<div class="ending"><h2>で、どうなった？</h2><p class="q">答えは「${esc(SAMPLE.answer)}」。想像と、どこが違った？</p><div class="row"><button class="chip react">意外だった</button><button class="chip react">わかる</button><button class="chip react">もっと聞きたい</button></div><p id="reactmsg" role="status"></p></div>
 ${others.length?`<h2 style="margin:12px 0 0">ほかの人の想像</h2><div class="gal">${others.map(it=>`<figure><img src="${it.d}" alt=""><figcaption>${esc(it.w||"（名前なし）")}</figcaption></figure>`).join("")}</div>`:""}
 <div class="row"><button class="btn p big" id="nx">ふたりで遊ぶ（写真を選ぶ）</button></div>
 <div class="row" style="gap:24px"><button class="lnk" id="sv">画像を保存</button></div></div>`
-:`<div class="talk"><p>撮った人：隠れていたのは何？　どうして撮った？</p><p>描いた人：どこを手がかりに想像した？</p></div>
+:`<div class="ending"><h2>で、どうなった？</h2><p class="q">想像と答え、どこが一番違った？</p><div class="row"><button class="chip react">意外だった</button><button class="chip react">わかる</button><button class="chip react">もっと聞きたい</button></div><p id="reactmsg" role="status"></p><p style="font-weight:700;margin:.8em 0 0">撮った人：どうして、この写真を撮った？</p><p style="font-weight:700;margin:.2em 0 0">描いた人：どこを手がかりに想像した？</p></div>
 <div class="row"><button class="btn p big" id="nx">交代して、もう一回</button></div>
 <div class="row" style="gap:24px"><button class="lnk" id="sv">画像を保存</button><button class="lnk" id="hm">おわる</button></div></div>`}`;
+$$(".react").forEach(b=>b.onclick=()=>{$$(".react").forEach(y=>y.classList.toggle("on",y===b));$("#reactmsg").textContent=b.textContent==="意外だった"?"その意外さが、ふたりの見方のちがいです。":b.textContent==="わかる"?"同じところを見ていたのかもしれません。":"撮った人に、続きを聞いてみよう。"});
 if(!P){const st=$("#savest");const runSave=async()=>{if(!saveEnabled()){st.textContent="記録用保存はオフです";return}st.textContent="記録用に保存しています…";try{await saveWorkToSupabase(A,O,L);st.textContent="記録用に保存しました";toast("記録用に保存しました")}catch(e){st.innerHTML="保存できませんでした。ネットを確認して、もう一度押してください。 <button class=\"lnk\" id=\"savetry\">もう一度保存</button>";const b=$("#savetry");if(b)b.onclick=runSave}};saveWorkThumb(A,O);runSave()}
 const wp=$("#wp");O.id="ans";A.className="top";wp.prepend(O);wp.insertBefore(A,O.nextSibling);M.className="top";M.style.display="none";wp.insertBefore(M,A);
 const set=v=>{A.style.clipPath=`inset(0 ${100-v}% 0 0)`;$("#bar").style.left=v+"%";$("#rg").value=v};set(100);
@@ -341,13 +357,12 @@ if(P){$("#nx").onclick=home;return}
 $("#nx").onclick=swap;$("#hm").onclick=()=>{app.innerHTML=`<h1>ありがとうございました</h1><button class="btn p" id="r">はじめから</button>`;$("#r").onclick=()=>{S.round=1;home()}}}
 // スマホ側：写真を選んでiPadに送る
 function senderPage(){
+const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 app.innerHTML=`<h1>カクシル</h1><p class="tagline">隠して、描いて、知る。</p>
-<div class="card"><b>iPadに出ている「お題」に合う写真を選んでね</b>
-<p style="margin:6px 0 2px">・お題に合う写真がなければ、日常の中でふと気になって撮った写真でもOK</p>
-<p style="margin:2px 0">・エピソードがある写真や、相手が知らなそうなものだと、もっと楽しくなるよ</p>
-<p style="margin:2px 0">・その「気になったもの」を、このあと紙で隠します</p></div>
+<div class="phone-topic"><span class="lab">今回のお題</span><div class="tx">${esc(SEND_TOPIC||"気になったもの")}</div><p>このお題に合う写真を選んでね。<br>合う写真がなければ、気になった写真でOKです。</p></div>
+<p class="lead">写真を1枚、選んでね</p>
 <input type="file" id="f" accept="image/*,.heic,.heif" hidden><button class="btn p big" id="b" style="width:100%">写真を選んでiPadに送る</button>
-<p id="st" style="font-weight:700;font-size:1.1rem"></p><p class="m">写真は記録用保存を通してiPadに届きます。答え合わせのあとも残ります。</p>`;
+<p id="st" style="font-weight:700;font-size:1.1rem"></p>`;
 $("#b").onclick=()=>$("#f").click();
 $("#f").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const st=$("#st"),bt=$("#b");
  if(!/^\d{4}$/.test(SEND_ID||"")){st.textContent="QRコードが古いみたいです。iPadの画面を更新して、もう一度読み取ってね。";return}
